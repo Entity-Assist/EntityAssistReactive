@@ -26,6 +26,20 @@
         <project.scm.packages>/Entity-Assist/Packages</project.scm.packages>
     </properties>
 
+    <repositories>
+        <repository>
+            <id>packages</id>
+            <name>GuicedEE GitHub Packages</name>
+            <url>https://maven.pkg.github.com/guicedee/packages</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
     <distributionManagement>
         <repository>
             <id>github</id>

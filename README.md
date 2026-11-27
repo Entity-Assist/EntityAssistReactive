@@ -24,6 +24,13 @@ Built on [Hibernate Reactive](https://hibernate.org/reactive/) · [Vert.x SQL Cl
 
 ## 📦 Installation
 
+This project resolves GuicedEE 2.6.0 from GitHub Packages. To build it, add a
+server with ID `packages` to `~/.m2/settings.xml`, using your GitHub username
+and a classic personal access token with `read:packages`. In your own
+application, use the same ID for the GitHub Packages repository at
+`https://maven.pkg.github.com/guicedee/packages`.
+[View the GuicedEE 2.6.0 BOM](https://github.com/GuicedEE/Packages/packages/2021039?version=2.6.0)
+
 ```xml
 <dependency>
   <groupId>com.entityassist</groupId>
