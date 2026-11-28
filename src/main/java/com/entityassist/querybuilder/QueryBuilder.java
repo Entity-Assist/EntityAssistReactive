@@ -823,7 +823,13 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
             }
             onSelectExecution(query);
             return query.getResultList().invoke(res -> {
-                res.forEach(e -> ((BaseEntity<?, ?, ?>) e).setFake(false));
+                for (T result : res)
+                {
+                    if (result instanceof BaseEntity<?, ?, ?> entity)
+                    {
+                        entity.setFake(false);
+                    }
+                }
             });
         }
         return Uni.createFrom()

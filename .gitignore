@@ -20,3 +20,4 @@ flatter.pom
 .idea/workspace.xml
 /logs/
 /.vscode/
+/.mvn/target

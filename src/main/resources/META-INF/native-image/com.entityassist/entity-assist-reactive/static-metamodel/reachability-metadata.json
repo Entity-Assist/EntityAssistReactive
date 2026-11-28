@@ -1,0 +1,28 @@
+{
+  "reflection": [
+    {
+      "type": "com.entityassist.BaseEntity_",
+      "fields": [
+        {
+          "name": "class_"
+        }
+      ]
+    },
+    {
+      "type": "com.entityassist.DefaultEntity_",
+      "fields": [
+        {
+          "name": "class_"
+        }
+      ]
+    },
+    {
+      "type": "com.entityassist.RootEntity_",
+      "fields": [
+        {
+          "name": "class_"
+        }
+      ]
+    }
+  ]
+}
