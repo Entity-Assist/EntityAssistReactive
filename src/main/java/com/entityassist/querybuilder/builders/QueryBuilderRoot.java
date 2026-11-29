@@ -32,11 +32,9 @@ import java.util.logging.Logger;
 @Getter
 @Setter
 @SuppressWarnings({"WeakerAccess", "UnusedReturnValue", "unused"})
-public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
-        E extends RootEntity<E, J, I>,
-        I extends Serializable>
-        implements IQueryBuilderRoot<J, E, I>
-{
+public abstract class QueryBuilderRoot<
+                J extends QueryBuilderRoot<J, E, I>, E extends RootEntity<E, J, I>, I extends Serializable>
+        implements IQueryBuilderRoot<J, E, I> {
     /**
      * Default log level used by query builder diagnostics.
      */
@@ -80,7 +78,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     /**
      * A Query to execute to return any generated ID
      */
-    private String selectIdentityString = "SELECT @@IDENTITY" ;
+    private String selectIdentityString = "SELECT @@IDENTITY";
     /**
      * The actual entity event
      */
@@ -103,16 +101,13 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      *
      * @return The shared criteria builder instance
      */
-    public CriteriaBuilder getCriteriaBuilder()
-    {
-        if (criteriaBuilder == null)
-        {
+    public CriteriaBuilder getCriteriaBuilder() {
+        if (criteriaBuilder == null) {
             // In Hibernate Reactive, we need to use the Hibernate API to get the CriteriaBuilder
             criteriaBuilder = IGuiceContext.get(Mutiny.SessionFactory.class).getCriteriaBuilder();
         }
         return criteriaBuilder;
     }
-
 
     /**
      * Gets the criteria query linked to this root and builder
@@ -120,10 +115,8 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return A Criteria Query
      */
     @Override
-    public CriteriaQuery getCriteriaQuery()
-    {
-        if (criteriaQuery == null)
-        {
+    public CriteriaQuery getCriteriaQuery() {
+        if (criteriaQuery == null) {
             criteriaQuery = getCriteriaBuilder().createQuery();
         }
         return criteriaQuery;
@@ -138,8 +131,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     @Override
     @SuppressWarnings("unchecked")
     @NotNull
-    public @org.jspecify.annotations.NonNull J setCriteriaQuery(CriteriaDelete<E> criteriaDelete)
-    {
+    public @org.jspecify.annotations.NonNull J setCriteriaQuery(CriteriaDelete<E> criteriaDelete) {
         this.criteriaDelete = criteriaDelete;
         return (J) this;
     }
@@ -155,18 +147,15 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      */
     @SuppressWarnings("unchecked")
     @NotNull
-    public @org.jspecify.annotations.NonNull J setCriteriaQuery(CriteriaQuery<?> criteriaQuery)
-    {
+    public @org.jspecify.annotations.NonNull J setCriteriaQuery(CriteriaQuery<?> criteriaQuery) {
         this.criteriaQuery = criteriaQuery;
         return (J) this;
     }
 
-
     /**
      * Constructor QueryBuilderBase creates a new QueryBuilderBase instance.
      */
-    protected QueryBuilderRoot()
-    {
+    protected QueryBuilderRoot() {
         entityClass = getEntityClass();
     }
 
@@ -176,8 +165,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return class of type entity
      */
     @Override
-    public Class<E> getEntityClass()
-    {
+    public Class<E> getEntityClass() {
         return entityClass;
     }
 
@@ -187,8 +175,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return the actual entity
      */
     @Override
-    public E getEntity()
-    {
+    public E getEntity() {
         return entity;
     }
 
@@ -201,8 +188,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     @Override
     @SuppressWarnings("unchecked")
     @NotNull
-    public @org.jspecify.annotations.NonNull J setEntity(E entity)
-    {
+    public @org.jspecify.annotations.NonNull J setEntity(E entity) {
         this.entity = entity;
         entityClass = (Class<E>) entity.getClass();
         return (J) this;
@@ -214,8 +200,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return where to start the first results
      */
     @Override
-    public Integer getFirstResults()
-    {
+    public Integer getFirstResults() {
         return firstResults;
     }
 
@@ -228,8 +213,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     @Override
     @SuppressWarnings("unchecked")
     @NotNull
-    public @org.jspecify.annotations.NonNull J setFirstResults(Integer firstResults)
-    {
+    public @org.jspecify.annotations.NonNull J setFirstResults(Integer firstResults) {
         this.firstResults = firstResults;
         return (J) this;
     }
@@ -240,8 +224,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return int
      */
     @Override
-    public Integer getMaxResults()
-    {
+    public Integer getMaxResults() {
         return maxResults;
     }
 
@@ -254,22 +237,18 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     @Override
     @SuppressWarnings("unchecked")
     @NotNull
-    public @org.jspecify.annotations.NonNull J setMaxResults(Integer maxResults)
-    {
+    public @org.jspecify.annotations.NonNull J setMaxResults(Integer maxResults) {
         this.maxResults = maxResults;
         return (J) this;
     }
 
     @Override
-    public final Mutiny.Session getEntityManager()
-    {
+    public final Mutiny.Session getEntityManager() {
         return session;
     }
 
-
     @Override
-    public final Mutiny.StatelessSession getEntityManagerStateless()
-    {
+    public final Mutiny.StatelessSession getEntityManagerStateless() {
         return statelessSession;
     }
 
@@ -280,61 +259,55 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      */
     @Override
     @NotNull
-    public Uni<E> persist(E entity)
-    {
-        try
-        {
-            if (onCreate(entity))
-            {
-                if (isStateless())
-                {
-                    //A stateless session never fires JPA entity lifecycle callbacks, so any @PrePersist
-                    //assigned identifiers (or defaulted columns) would silently never be applied and
-                    //Hibernate would fail with "Identifier of entity ... must be manually assigned before calling 'insert()'"
+    public Uni<E> persist(E entity) {
+        try {
+            if (onCreate(entity)) {
+                if (isStateless()) {
+                    // A stateless session never fires JPA entity lifecycle callbacks, so any @PrePersist
+                    // assigned identifiers (or defaulted columns) would silently never be applied and
+                    // Hibernate would fail with "Identifier of entity ... must be manually assigned before calling
+                    // 'insert()'"
                     applyPrePersistCallbacks(entity);
                     assertIdentifierAssigned(entity);
-                    return getEntityManagerStateless().insert(entity)
-                               .onItem()
-                               .invoke(e -> {
-                                   entity.setFake(false);
-                                   setEntity(entity);
-                               })
-                               .map(v -> entity);
-                }else
-                {
-                    return getEntityManager().persist(entity)
-                               .onItem()
-                               .invoke(e -> {
-                                   entity.setFake(false);
-                                   setEntity(entity);
-                               })
-                               .map(v -> entity);
+                    return getEntityManagerStateless()
+                            .insert(entity)
+                            .onItem()
+                            .invoke(e -> {
+                                entity.setFake(false);
+                                setEntity(entity);
+                            })
+                            .map(v -> entity);
+                } else {
+                    return getEntityManager()
+                            .persist(entity)
+                            .onItem()
+                            .invoke(e -> {
+                                entity.setFake(false);
+                                setEntity(entity);
+                            })
+                            .map(v -> entity);
                 }
             }
             return Uni.createFrom().item(entity);
-        }
-        catch (IllegalStateException ise)
-        {
+        } catch (IllegalStateException ise) {
             Logger.getLogger(getClass().getName())
-                    .log(Level.SEVERE, "This entity is not in a state to be persisted. Perhaps an update merge remove or refresh?", ise);
+                    .log(
+                            Level.SEVERE,
+                            "This entity is not in a state to be persisted. Perhaps an update merge remove or refresh?",
+                            ise);
             throw new UnsupportedOperationException(ise);
-        }
-        catch (Exception e)
-        {
-            Logger.getLogger(getClass().getName())
-                    .log(Level.SEVERE, "Unable to persist, exception occured\n", e);
+        } catch (Exception e) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, "Unable to persist, exception occured\n", e);
             throw new UnsupportedOperationException(e);
         }
     }
-
 
     /**
      * Persists the entity currently attached to this builder.
      *
      * @return {@code Uni<E>} containing the persisted entity
      */
-    public Uni<E> persist()
-    {
+    public Uni<E> persist() {
         return persist(getEntity());
     }
 
@@ -345,8 +318,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return true if must still create
      */
     @Override
-    public boolean onCreate(E entity)
-    {
+    public boolean onCreate(E entity) {
         return true;
     }
 
@@ -354,7 +326,8 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * Cache of {@code @PrePersist} annotated callbacks per entity class, resolved from the entire
      * class hierarchy (mapped superclasses included), ordered super class first as per JPA.
      */
-    private static final java.util.Map<Class<?>, java.util.List<Method>> prePersistCallbacks = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<Class<?>, java.util.List<Method>> prePersistCallbacks =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * Fires all {@link jakarta.persistence.PrePersist} annotated methods declared on the entity hierarchy.
@@ -365,22 +338,20 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      *
      * @param entity The entity about to be inserted
      */
-    protected void applyPrePersistCallbacks(E entity)
-    {
-        if (entity == null)
-        {
+    protected void applyPrePersistCallbacks(E entity) {
+        if (entity == null) {
             return;
         }
-        for (Method method : prePersistCallbacks.computeIfAbsent(entity.getClass(), QueryBuilderRoot::resolvePrePersistCallbacks))
-        {
-            try
-            {
+        for (Method method :
+                prePersistCallbacks.computeIfAbsent(entity.getClass(), QueryBuilderRoot::resolvePrePersistCallbacks)) {
+            try {
                 method.invoke(entity);
-            }
-            catch (Exception e)
-            {
+            } catch (Exception e) {
                 Logger.getLogger(QueryBuilderRoot.class.getName())
-                        .log(Level.FINE, "Unable to fire @PrePersist callback [" + method + "] for stateless insert", e);
+                        .log(
+                                Level.FINE,
+                                "Unable to fire @PrePersist callback [" + method + "] for stateless insert",
+                                e);
             }
         }
     }
@@ -391,30 +362,23 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @param type The entity class
      * @return An immutable ordered list of callbacks, never null
      */
-    private static java.util.List<Method> resolvePrePersistCallbacks(Class<?> type)
-    {
+    private static java.util.List<Method> resolvePrePersistCallbacks(Class<?> type) {
         java.util.Deque<Method> found = new java.util.ArrayDeque<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
         Class<?> current = type;
-        while (current != null && current != Object.class)
-        {
-            for (Method method : current.getDeclaredMethods())
-            {
-                if (method.getParameterCount() != 0 || !method.isAnnotationPresent(jakarta.persistence.PrePersist.class))
-                {
+        while (current != null && current != Object.class) {
+            for (Method method : current.getDeclaredMethods()) {
+                if (method.getParameterCount() != 0
+                        || !method.isAnnotationPresent(jakarta.persistence.PrePersist.class)) {
                     continue;
                 }
-                if (!seen.add(method.getName()))
-                {
-                    //overridden further down the hierarchy - already registered
+                if (!seen.add(method.getName())) {
+                    // overridden further down the hierarchy - already registered
                     continue;
                 }
-                try
-                {
+                try {
                     method.setAccessible(true);
-                }
-                catch (RuntimeException accessDenied)
-                {
+                } catch (RuntimeException accessDenied) {
                     Logger.getLogger(QueryBuilderRoot.class.getName())
                             .log(Level.FINE, "Unable to access @PrePersist callback [" + method + "]", accessDenied);
                 }
@@ -431,16 +395,14 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      *
      * @param entity The entity about to be inserted
      */
-    protected void assertIdentifierAssigned(E entity)
-    {
-        if (entity == null || isIdGenerated() || entity.getId() != null)
-        {
+    protected void assertIdentifierAssigned(E entity) {
+        if (entity == null || isIdGenerated() || entity.getId() != null) {
             return;
         }
-        throw new IllegalStateException("Identifier of entity '" + entity.getClass()
-                                                                        .getCanonicalName()
-                + "' was not assigned before a stateless insert. Assign the id in the query builder onCreate(), "
-                + "a @PrePersist callback, or mark the builder as isIdGenerated() = true.");
+        throw new IllegalStateException(
+                "Identifier of entity '" + entity.getClass().getCanonicalName()
+                        + "' was not assigned before a stateless insert. Assign the id in the query builder onCreate(), "
+                        + "a @PrePersist callback, or mark the builder as isIdGenerated() = true.");
     }
 
     /**
@@ -449,8 +411,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return Value for property 'requestId'.
      */
     @Override
-    public boolean isRequestId()
-    {
+    public boolean isRequestId() {
         return requestId;
     }
 
@@ -460,8 +421,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @param requestId Value to set for property 'requestId'.
      */
     @Override
-    public void setRequestId(boolean requestId)
-    {
+    public void setRequestId(boolean requestId) {
         this.requestId = requestId;
     }
 
@@ -472,32 +432,26 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      */
     @Override
     @NotNull
-    public Uni<E> update()
-    {
-        try
-        {
-            if (onUpdate(getEntity()))
-            {
-                if (isStateless())
-                {
+    public Uni<E> update() {
+        try {
+            if (onUpdate(getEntity())) {
+                if (isStateless()) {
                     return getEntityManagerStateless().update(getEntity()).replaceWith(getEntity());
                 }
                 return getEntityManager().merge(getEntity());
             }
-        }
-        catch (IllegalStateException ise)
-        {
+        } catch (IllegalStateException ise) {
             Logger.getLogger(getClass().getName())
                     .log(Level.SEVERE, "Cannot update this entity the state of this object is not ready : \n", ise);
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             Logger.getLogger(getClass().getName())
-                    .log(Level.SEVERE, "Cannot update this entity  unknown exception the state of this object is not ready : \n", e);
+                    .log(
+                            Level.SEVERE,
+                            "Cannot update this entity  unknown exception the state of this object is not ready : \n",
+                            e);
         }
         return Uni.createFrom().item(getEntity());
     }
-
 
     /**
      * Performed on update/persist
@@ -506,11 +460,9 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return true if must carry on updating
      */
     @Override
-    public boolean onUpdate(E entity)
-    {
+    public boolean onUpdate(E entity) {
         return true;
     }
-
 
     /**
      * Returns the given attribute for a field name by reflectively accesing the static class
@@ -519,25 +471,20 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return the attribute or null
      */
     @Override
-    public <X, Y> Attribute<X, Y> getAttribute(@NotNull String fieldName)
-    {
+    public <X, Y> Attribute<X, Y> getAttribute(@NotNull String fieldName) {
         String clazz = getEntityClass().getCanonicalName() + '_';
-        try
-        {
+        try {
             Class<?> c = Class.forName(clazz);
             Field f = c.getField(fieldName);
             //noinspection unchecked
             return (Attribute<X, Y>) f.get(null);
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             Logger.getLogger(getClass().getName())
                     .log(Level.SEVERE, "Unable to field field in class [" + clazz + "]-[" + fieldName + "]", e);
         }
         return null;
     }
 
-
     /**
      * Returns the given attribute for a field name by reflectively accesing the static class
      *
@@ -545,18 +492,14 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return the attribute or null
      */
     @Override
-    public <X, Y> Attribute<X, Y> getAttribute(@NotNull String className, @NotNull String fieldName)
-    {
+    public <X, Y> Attribute<X, Y> getAttribute(@NotNull String className, @NotNull String fieldName) {
         String clazz = className + "_";
-        try
-        {
+        try {
             Class<?> c = Class.forName(clazz);
             Field f = c.getField(fieldName);
             //noinspection unchecked
             return (Attribute<X, Y>) f.get(null);
-        }
-        catch (Exception e)
-        {
+        } catch (Exception e) {
             Logger.getLogger(getClass().getName())
                     .log(Level.SEVERE, "Unable to field field in class [" + clazz + "]-[" + fieldName + "]", e);
         }
@@ -569,8 +512,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return the selectIdentityString (type String) of this QueryBuilderBase object.
      */
     @Override
-    public String getSelectIdentityString()
-    {
+    public String getSelectIdentityString() {
         return selectIdentityString;
     }
 
@@ -580,8 +522,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @param selectIdentityString the selectIdentityString of this QueryBuilderBase object.
      */
     @Override
-    public void setSelectIdentityString(String selectIdentityString)
-    {
+    public void setSelectIdentityString(String selectIdentityString) {
         this.selectIdentityString = selectIdentityString;
     }
 
@@ -592,8 +533,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return This builder instance
      */
     @SuppressWarnings("unchecked")
-    public @org.jspecify.annotations.NonNull J setUseDirectConnection(boolean useDirectConnection)
-    {
+    public @org.jspecify.annotations.NonNull J setUseDirectConnection(boolean useDirectConnection) {
         this.useDirectConnection = useDirectConnection;
         return (J) this;
     }
@@ -605,8 +545,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return This builder instance
      */
     @SuppressWarnings("unchecked")
-    public QueryBuilderRoot<J, E, I> setCommitDirectConnection(boolean commitDirectConnection)
-    {
+    public QueryBuilderRoot<J, E, I> setCommitDirectConnection(boolean commitDirectConnection) {
         this.commitDirectConnection = commitDirectConnection;
         return (J) this;
     }
@@ -618,13 +557,11 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      */
     @NotNull
     @SuppressWarnings("unchecked")
-    public @org.jspecify.annotations.NonNull J setCriteriaDelete(CriteriaDelete<E> criteriaDelete)
-    {
+    public @org.jspecify.annotations.NonNull J setCriteriaDelete(CriteriaDelete<E> criteriaDelete) {
         this.criteriaDelete = criteriaDelete;
         setDelete(true);
         return (J) this;
     }
-
 
     /**
      * If the builder is set to delete
@@ -632,8 +569,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return if it is in a delete statement
      */
     @Override
-    public boolean isDelete()
-    {
+    public boolean isDelete() {
         return delete;
     }
 
@@ -645,8 +581,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     @Override
     @SuppressWarnings("unchecked")
     @NotNull
-    public @org.jspecify.annotations.NonNull J setDelete(boolean delete)
-    {
+    public @org.jspecify.annotations.NonNull J setDelete(boolean delete) {
         this.delete = delete;
         return (J) this;
     }
@@ -657,8 +592,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      * @return if in a update statement
      */
     @Override
-    public boolean isUpdate()
-    {
+    public boolean isUpdate() {
         return update;
     }
 
@@ -671,8 +605,7 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     @Override
     @SuppressWarnings("unchecked")
     @NotNull
-    public @org.jspecify.annotations.NonNull J setUpdate(boolean update)
-    {
+    public @org.jspecify.annotations.NonNull J setUpdate(boolean update) {
         this.update = update;
         return (J) this;
     }
@@ -682,10 +615,8 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
      *
      * @return The criteria delete instance
      */
-    public CriteriaDelete<E> getCriteriaDelete()
-    {
-        if (criteriaDelete == null)
-        {
+    public CriteriaDelete<E> getCriteriaDelete() {
+        if (criteriaDelete == null) {
             setDelete(true);
             criteriaDelete = getCriteriaBuilder().createCriteriaDelete(getEntityClass());
         }
@@ -693,12 +624,10 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     }
 
     @Override
-    public CriteriaUpdate<E> getCriteriaUpdate()
-    {
-        if (criteriaUpdate == null)
-        {
+    public CriteriaUpdate<E> getCriteriaUpdate() {
+        if (criteriaUpdate == null) {
             criteriaUpdate = getCriteriaBuilder().createCriteriaUpdate(getEntityClass());
-           /* EntityType<E> eEntityType = getEntityManager().getEntityManagerFactory()
+            /* EntityType<E> eEntityType = getEntityManager().getEntityManagerFactory()
                                                           .getMetamodel()
                                                           .entity(getEntityClass());
             criteriaUpdate.from(eEntityType);*/
@@ -716,10 +645,8 @@ public abstract class QueryBuilderRoot<J extends QueryBuilderRoot<J, E, I>,
     @Override
     @NotNull
     @SuppressWarnings("unchecked")
-    public @org.jspecify.annotations.NonNull J setCriteriaUpdate(CriteriaUpdate<E> criteriaUpdate)
-    {
+    public @org.jspecify.annotations.NonNull J setCriteriaUpdate(CriteriaUpdate<E> criteriaUpdate) {
         this.criteriaUpdate = criteriaUpdate;
         return (J) this;
     }
-
 }

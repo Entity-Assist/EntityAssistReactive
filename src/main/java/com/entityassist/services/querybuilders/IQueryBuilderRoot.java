@@ -21,10 +21,8 @@ import java.io.Serializable;
  * @param <I> The entity identifier type
  */
 @SuppressWarnings({"unused", "UnusedReturnValue"})
-public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
-                                          E extends IRootEntity<E, J, I>,
-                                          I extends Serializable>
-{
+public interface IQueryBuilderRoot<
+        J extends IQueryBuilderRoot<J, E, I>, E extends IRootEntity<E, J, I>, I extends Serializable> {
     /**
      * Returns the associated entity class for this builder
      *
@@ -45,7 +43,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param entity The entity
      * @return J This object
      */
-
     J setEntity(E entity);
 
     /**
@@ -61,7 +58,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param firstResults the number of results to skip before loading
      * @return This
      */
-
     J setFirstResults(Integer firstResults);
 
     /**
@@ -77,7 +73,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param maxResults the maximum number of results to return
      * @return This
      */
-
     J setMaxResults(Integer maxResults);
 
     /**
@@ -107,7 +102,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param entity The entity to persist
      * @return This
      */
-
     Uni<E> persist(E entity);
 
     /**
@@ -190,7 +184,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      */
     void setSelectIdentityString(String selectIdentityString);
 
-
     /**
      * If the builder is set to delete
      *
@@ -204,7 +197,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param delete if this must run as a delete statement
      * @return This builder instance
      */
-
     J setDelete(boolean delete);
 
     /**
@@ -212,7 +204,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      *
      * @return The criteria delete or null
      */
-
     CriteriaDelete<E> getCriteriaDelete();
 
     /**
@@ -221,7 +212,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param criteriaDelete A delete criteria delete
      * @return This builder instance
      */
-
     J setCriteriaDelete(CriteriaDelete<E> criteriaDelete);
 
     /**
@@ -237,9 +227,7 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param update If is update
      * @return This
      */
-
     J setUpdate(boolean update);
-
 
     /**
      * Gets the criteria builder
@@ -261,9 +249,7 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param criteriaDelete A delete statement to run
      * @return This
      */
-
     J setCriteriaQuery(CriteriaDelete<E> criteriaDelete);
-
 
     /**
      * Gets the criteria update object
@@ -278,7 +264,6 @@ public interface IQueryBuilderRoot<J extends IQueryBuilderRoot<J, E, I>,
      * @param criteriaUpdate The criteria update from a criteria builder
      * @return This
      */
-
     J setCriteriaUpdate(CriteriaUpdate<E> criteriaUpdate);
 
     /**

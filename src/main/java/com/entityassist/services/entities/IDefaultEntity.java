@@ -15,8 +15,6 @@ import java.io.Serializable;
  * @param <Q> The concrete query builder type
  * @param <I> The identifier type
  */
-public interface IDefaultEntity<J extends IDefaultEntity<J, Q, I>, Q extends IDefaultQueryBuilder<Q, J, I>, I extends Serializable>
-        extends IRootEntity<J, Q, I> {
-	
-	
-}
+public interface IDefaultEntity<
+                J extends IDefaultEntity<J, Q, I>, Q extends IDefaultQueryBuilder<Q, J, I>, I extends Serializable>
+        extends IRootEntity<J, Q, I> {}

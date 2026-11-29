@@ -15,6 +15,4 @@ import java.io.Serializable;
  * @param <I> The entity ID type
  */
 public interface IBaseEntity<J extends IBaseEntity<J, Q, I>, Q extends IQueryBuilder<Q, J, I>, I extends Serializable>
-        extends IDefaultEntity<J, Q, I> {
-
-}
+        extends IDefaultEntity<J, Q, I> {}

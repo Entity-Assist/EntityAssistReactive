@@ -1,5 +1,4 @@
 module com.entityassist {
-
     exports com.entityassist;
     exports com.entityassist.services.entities;
     exports com.entityassist.services.querybuilders;
@@ -10,14 +9,15 @@ module com.entityassist {
     exports com.entityassist.querybuilder.builders;
 
     requires transitive com.guicedee.persistence;
-
     requires java.naming;
     requires java.sql;
-
     requires transitive jakarta.persistence;
     requires jakarta.xml.bind;
     requires static lombok;
 
-
-    opens com.entityassist to org.hibernate.orm.core, tools.jackson.databind, com.google.guice, org.hibernate.validator;
+    opens com.entityassist to
+            org.hibernate.orm.core,
+            tools.jackson.databind,
+            com.google.guice,
+            org.hibernate.validator;
 }

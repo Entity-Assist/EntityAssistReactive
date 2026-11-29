@@ -21,21 +21,15 @@ import static com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL;
  * @param <I> The entity ID type
  */
 @MappedSuperclass()
-@JsonAutoDetect(fieldVisibility = ANY,
-        getterVisibility = NONE,
-        setterVisibility = NONE)
+@JsonAutoDetect(fieldVisibility = ANY, getterVisibility = NONE, setterVisibility = NONE)
 @JsonInclude(NON_NULL)
 public abstract class BaseEntity<J extends BaseEntity<J, Q, I>, Q extends QueryBuilder<Q, J, I>, I extends Serializable>
-        extends DefaultEntity<J, Q, I>
-        implements IBaseEntity<J, Q, I>
-{
+        extends DefaultEntity<J, Q, I> implements IBaseEntity<J, Q, I> {
     /**
      * Constructs a new base entity type
      */
-    public BaseEntity()
-    {
-        //No configuration needed
+    public BaseEntity() {
+        // No configuration needed
         setFake(true);
     }
-
 }

@@ -13,14 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-class EAStaticInitializerTest
-{
+class EAStaticInitializerTest {
     private static final Mutiny.Session NO_OP_SESSION = (Mutiny.Session) Proxy.newProxyInstance(
             Mutiny.Session.class.getClassLoader(),
-            new Class[]{Mutiny.Session.class},
+            new Class[] {Mutiny.Session.class},
             (proxyInstance, method, arguments) -> {
-                switch (method.getName())
-                {
+                switch (method.getName()) {
                     case "toString":
                         return "NO_OP_SESSION";
                     case "hashCode":
@@ -30,18 +28,15 @@ class EAStaticInitializerTest
                     default:
                         return null;
                 }
-            }
-    );
+            });
 
     @BeforeAll
-    static void initContext()
-    {
+    static void initContext() {
         IGuiceContext.instance();
     }
 
     @Test
-    void fromClassCreatesTypedBuilderAndAppliesOptions()
-    {
+    void fromClassCreatesTypedBuilderAndAppliesOptions() {
         var builder = EA.from(EntityClass.class)
                 .withSession(NO_OP_SESSION)
                 .withQueryBuilderOptions(qb -> qb.setMaxResults(7));
@@ -52,21 +47,16 @@ class EAStaticInitializerTest
     }
 
     @Test
-    void fromEntityCreatesTypedBuilder()
-    {
-        var builder = EA.from(new EntityClass())
-                .withSession(NO_OP_SESSION)
-                .withQueryBuilderOptions();
+    void fromEntityCreatesTypedBuilder() {
+        var builder = EA.from(new EntityClass()).withSession(NO_OP_SESSION).withQueryBuilderOptions();
 
         assertNotNull(builder);
         assertEquals(EntityClass.class, builder.getEntityClass());
     }
 
     @Test
-    void requiresSessionBeforeWithQueryBuilderOptions()
-    {
-        assertThrows(EntityAssistException.class, () -> EA.from(EntityClass.class).withQueryBuilderOptions());
+    void requiresSessionBeforeWithQueryBuilderOptions() {
+        assertThrows(
+                EntityAssistException.class, () -> EA.from(EntityClass.class).withQueryBuilderOptions());
     }
 }
-
-

@@ -22,7 +22,8 @@ import java.util.logging.Logger;
  * @param <Q> The concrete query builder type
  * @param <I> The identifier type
  */
-public interface IRootEntity<J extends IRootEntity<J, Q, I>, Q extends IQueryBuilderRoot<Q, J, I>, I extends Serializable> {
+public interface IRootEntity<
+        J extends IRootEntity<J, Q, I>, Q extends IQueryBuilderRoot<Q, J, I>, I extends Serializable> {
     /**
      * Returns the id of the given type in the generic decleration
      *
@@ -73,105 +74,85 @@ public interface IRootEntity<J extends IRootEntity<J, Q, I>, Q extends IQueryBui
      *
      * @return The fully qualified table name when schema/catalog are present
      */
-    default String getTableName()
-    {
+    default String getTableName() {
         Class<?> c = getClass();
         Table t = c.getAnnotation(Table.class);
         String tableName = "";
-        if (t != null)
-        {
+        if (t != null) {
             String catalog = t.catalog();
-            if (!catalog.isEmpty())
-            {
+            if (!catalog.isEmpty()) {
                 tableName += catalog + ".";
             }
             String schema = t.schema();
-            if (!schema.isEmpty())
-            {
+            if (!schema.isEmpty()) {
                 tableName += schema + ".";
             }
-            if (Strings.isNullOrEmpty(t.name()))
-            {
+            if (Strings.isNullOrEmpty(t.name())) {
                 tableName += c.getSimpleName();
-            }
-            else
-            {
+            } else {
                 tableName += t.name();
             }
         }
-        if (tableName.isEmpty())
-        {
+        if (tableName.isEmpty()) {
             Entity e = c.getAnnotation(Entity.class);
-            if (e != null)
-            {
+            if (e != null) {
                 tableName = e.name();
             }
         }
-        if (tableName.isEmpty())
-        {
-            tableName = getClass()
-                    .getSimpleName();
+        if (tableName.isEmpty()) {
+            tableName = getClass().getSimpleName();
         }
         return tableName;
     }
-    
+
     /**
      * Returns the primary-key column name and value pair for this instance.
      *
      * @return A pair of {@code (columnName, value)} or an empty pair when no ID field is found
      */
-    default Pair<String, Object> getIdPair()
-    {
-        for (Field field : getFields())
-        {
-            if (field.isAnnotationPresent(Transient.class) || Modifier.isStatic(field.getModifiers()) || Modifier.isFinal(field.getModifiers()))
-            {
+    default Pair<String, Object> getIdPair() {
+        for (Field field : getFields()) {
+            if (field.isAnnotationPresent(Transient.class)
+                    || Modifier.isStatic(field.getModifiers())
+                    || Modifier.isFinal(field.getModifiers())) {
                 continue;
             }
-            try
-            {
+            try {
                 Id idCol = field.getAnnotation(Id.class);
                 EmbeddedId embId = field.getAnnotation(EmbeddedId.class);
-                if (idCol != null)
-                {
+                if (idCol != null) {
                     field.setAccessible(true);
                     return Pair.of(getColumnName(field), field.get(this));
                 }
-            }
-            catch (IllegalArgumentException | IllegalAccessException ex)
-            {
-                Logger.getLogger("RunnableStatement")
-                        .log(Level.SEVERE, null, ex);
+            } catch (IllegalArgumentException | IllegalAccessException ex) {
+                Logger.getLogger("RunnableStatement").log(Level.SEVERE, null, ex);
             }
         }
         return Pair.empty();
     }
-    
+
     /**
      * Collects declared fields from the current class and all superclasses.
      *
      * @return A flattened list of declared fields
      */
-    default List<Field> getFields()
-    {
+    default List<Field> getFields() {
         List<Field> fields = new ArrayList<>();
         Class<?> i = getClass();
-        while (i != null)
-        {
+        while (i != null) {
             Collections.addAll(fields, i.getDeclaredFields());
             i = i.getSuperclass();
         }
         return fields;
     }
-    
+
     /**
      * Determines whether a field is mappable as a simple selectable column.
      *
      * @param field The field to inspect
      * @return {@code true} when the field represents a readable column-like mapping
      */
-    default boolean isColumnReadable(Field field)
-    {
+    default boolean isColumnReadable(Field field) {
         JoinColumn joinCol = field.getAnnotation(JoinColumn.class);
         Column col = field.getAnnotation(Column.class);
         Id idCol = field.getAnnotation(Id.class);
@@ -181,75 +162,60 @@ public interface IRootEntity<J extends IRootEntity<J, Q, I>, Q extends IQueryBui
         ManyToMany manyToMany = field.getAnnotation(ManyToMany.class);
         ManyToOne manyToOne = field.getAnnotation(ManyToOne.class);
         GeneratedValue genVal = field.getAnnotation(GeneratedValue.class);
-        if (col == joinCol && joinCol == idCol && idCol == embId
+        if (col == joinCol
+                && joinCol == idCol
+                && idCol == embId
                 && joinCol == oneToOne
                 && joinCol == oneToMany
                 && joinCol == manyToMany
                 && joinCol == manyToOne
-                && joinCol == genVal
-        ) //if everything is null go to next field, easier than is nulls
+                && joinCol == genVal) // if everything is null go to next field, easier than is nulls
         {
             return false;
         }
-        if (Collection.class.isAssignableFrom(field.getType()))
-        {
+        if (Collection.class.isAssignableFrom(field.getType())) {
             return false;
         }
         return true;
     }
-    
+
     /**
      * Resolves the database column name for a field from JPA mapping annotations.
      *
      * @param field The field to inspect
      * @return The resolved column name or the field name when no explicit mapping exists
      */
-    default String getColumnName(Field field)
-    {
+    default String getColumnName(Field field) {
         JoinColumn joinCol = field.getAnnotation(JoinColumn.class);
         Column col = field.getAnnotation(Column.class);
         EmbeddedId embId = field.getAnnotation(EmbeddedId.class);
         String columnName = "";
-        
-        if (joinCol != null)
-        {
+
+        if (joinCol != null) {
             columnName = joinCol.name();
-        }
-        else if (col != null)
-        {
+        } else if (col != null) {
             columnName = col.name();
-        }
-        else if (embId != null)
-        {
+        } else if (embId != null) {
             columnName = "";
         }
-        
-        if (embId != null)
-        {
-            try
-            {
+
+        if (embId != null) {
+            try {
                 Object o = field.get(this);
-                Field[] f = o.getClass()
-                        .getDeclaredFields();
+                Field[] f = o.getClass().getDeclaredFields();
                 StringBuilder colNames = new StringBuilder();
-                for (Field field1 : f)
-                {
-                    if (isColumnReadable(field1))
-                    {
-                        colNames.append(getColumnName(field1))
-                                .append(",");
+                for (Field field1 : f) {
+                    if (isColumnReadable(field1)) {
+                        colNames.append(getColumnName(field1)).append(",");
                     }
                 }
                 colNames.deleteCharAt(colNames.length() - 1);
                 return colNames.toString();
-            }
-            catch (IllegalAccessException e)
-            {
+            } catch (IllegalAccessException e) {
                 columnName = "";
             }
         }
-        if (columnName.isEmpty())
-        {
+        if (columnName.isEmpty()) {
             columnName = field.getName();
         }
         return columnName;

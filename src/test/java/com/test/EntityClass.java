@@ -16,8 +16,7 @@ import org.hibernate.reactive.mutiny.Mutiny;
 @Entity
 @Accessors(chain = true)
 @Table(name = "entity_class")
-public class EntityClass extends BaseEntity<EntityClass, EntityClass.EntityClassQueryBuilder, String>
-{
+public class EntityClass extends BaseEntity<EntityClass, EntityClass.EntityClassQueryBuilder, String> {
 
     @Id
     @Column(name = "id", nullable = false)
@@ -46,8 +45,7 @@ public class EntityClass extends BaseEntity<EntityClass, EntityClass.EntityClass
         return this;
     }
 
-    public static class EntityClassQueryBuilder extends QueryBuilder<EntityClassQueryBuilder, EntityClass, String>
-    {
+    public static class EntityClassQueryBuilder extends QueryBuilder<EntityClassQueryBuilder, EntityClass, String> {
         public EntityClassQueryBuilder() {
             super();
         }

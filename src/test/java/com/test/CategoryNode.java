@@ -17,8 +17,7 @@ import lombok.experimental.Accessors;
 @Entity
 @Accessors(chain = true)
 @Table(name = "category_node")
-public class CategoryNode extends BaseEntity<CategoryNode, CategoryNode.CategoryNodeQueryBuilder, String>
-{
+public class CategoryNode extends BaseEntity<CategoryNode, CategoryNode.CategoryNodeQueryBuilder, String> {
     @Id
     @Column(name = "id", nullable = false)
     @Getter
@@ -36,30 +35,24 @@ public class CategoryNode extends BaseEntity<CategoryNode, CategoryNode.Category
     private String parentId;
 
     @Override
-    public String getId()
-    {
+    public String getId() {
         return id;
     }
 
     @Override
-    public CategoryNode setId(String id)
-    {
+    public CategoryNode setId(String id) {
         this.id = id;
         return this;
     }
 
-    public static class CategoryNodeQueryBuilder extends QueryBuilder<CategoryNodeQueryBuilder, CategoryNode, String>
-    {
-        public CategoryNodeQueryBuilder()
-        {
+    public static class CategoryNodeQueryBuilder extends QueryBuilder<CategoryNodeQueryBuilder, CategoryNode, String> {
+        public CategoryNodeQueryBuilder() {
             super();
         }
 
         @Override
-        public boolean isIdGenerated()
-        {
+        public boolean isIdGenerated() {
             return false;
         }
     }
 }
-

@@ -10,25 +10,21 @@ import java.time.LocalDate;
  * JPA converter mapping {@link LocalDate} to SQL {@link Date}.
  */
 @Converter()
-public class LocalDateAttributeConverter implements AttributeConverter<LocalDate, Date>, Serializable
-{
-	/**
-	 * Creates a converter instance.
-	 */
-	public LocalDateAttributeConverter()
-	{
-		// default constructor
-	}
+public class LocalDateAttributeConverter implements AttributeConverter<LocalDate, Date>, Serializable {
+    /**
+     * Creates a converter instance.
+     */
+    public LocalDateAttributeConverter() {
+        // default constructor
+    }
 
-	@Override
-	public Date convertToDatabaseColumn(LocalDate locDate)
-	{
-		return (locDate == null ? null : Date.valueOf(locDate));
-	}
+    @Override
+    public Date convertToDatabaseColumn(LocalDate locDate) {
+        return (locDate == null ? null : Date.valueOf(locDate));
+    }
 
-	@Override
-	public LocalDate convertToEntityAttribute(Date sqlDate)
-	{
-		return (sqlDate == null ? null : sqlDate.toLocalDate());
-	}
+    @Override
+    public LocalDate convertToEntityAttribute(Date sqlDate) {
+        return (sqlDate == null ? null : sqlDate.toLocalDate());
+    }
 }

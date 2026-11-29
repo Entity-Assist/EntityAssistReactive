@@ -12,10 +12,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import java.util.Properties;
 
 @EntityManager(value = "entityAssistReactive", defaultEm = true)
-public class EntityAssistReactiveDBModule
-        extends DatabaseModule<EntityAssistReactiveDBModule>
-        implements IGuiceModule<EntityAssistReactiveDBModule>
-{
+public class EntityAssistReactiveDBModule extends DatabaseModule<EntityAssistReactiveDBModule>
+        implements IGuiceModule<EntityAssistReactiveDBModule> {
     private static final PostgreSQLContainer<?> postgresContainer = new PostgreSQLContainer<>("postgres:latest")
             .withDatabaseName("entityassist_test")
             .withUsername("postgres")
@@ -27,15 +25,13 @@ public class EntityAssistReactiveDBModule
 
     @NotNull
     @Override
-    protected String getPersistenceUnitName()
-    {
+    protected String getPersistenceUnitName() {
         return "entityAssistReactive";
     }
 
     @Override
     @NotNull
-    protected ConnectionBaseInfo getConnectionBaseInfo(PersistenceUnitDescriptor unit, Properties filteredProperties)
-    {
+    protected ConnectionBaseInfo getConnectionBaseInfo(PersistenceUnitDescriptor unit, Properties filteredProperties) {
         PostgresConnectionBaseInfo connectionInfo = new PostgresConnectionBaseInfo();
         connectionInfo.setServerName(postgresContainer.getHost());
         connectionInfo.setPort(String.valueOf(postgresContainer.getFirstMappedPort()));
@@ -49,9 +45,7 @@ public class EntityAssistReactiveDBModule
 
     @NotNull
     @Override
-    protected String getJndiMapping()
-    {
+    protected String getJndiMapping() {
         return "jdbc:entityAssistReactive";
     }
-
 }

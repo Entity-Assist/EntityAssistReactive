@@ -11,10 +11,8 @@ import java.util.function.Consumer;
 /**
  * Static entry point for creating typed query builders from entity classes.
  */
-public final class EA
-{
-    private EA()
-    {
+public final class EA {
+    private EA() {
         // utility class
     }
 
@@ -27,8 +25,8 @@ public final class EA
      * @param <I> The identifier type
      * @return A fluent static initializer for query builder access
      */
-    public static <E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable> From<E, Q, I> from(Class<E> entityClass)
-    {
+    public static <E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable>
+            From<E, Q, I> from(Class<E> entityClass) {
         return new From<>(entityClass, null);
     }
 
@@ -41,30 +39,29 @@ public final class EA
      * @param <I> The identifier type
      * @return A fluent static initializer for query builder access
      */
-    public static <E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable> From<E, Q, I> from(E entity)
-    {
+    public static <E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable>
+            From<E, Q, I> from(E entity) {
         Class<E> entityClass = resolveEntityClass(entity);
         return new From<>(entityClass, entity);
     }
 
     @SuppressWarnings("unchecked")
-    private static <E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable> Class<E> resolveEntityClass(E entity)
-    {
+    private static <E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable>
+            Class<E> resolveEntityClass(E entity) {
         return (Class<E>) entity.getClass();
     }
 
     /**
      * Typed fluent initializer used by {@link EA#from(Class)} and {@link EA#from(RootEntity)}.
      */
-    public static final class From<E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable>
-    {
+    public static final class From<
+            E extends RootEntity<E, Q, I>, Q extends QueryBuilderRoot<Q, E, I>, I extends Serializable> {
         private final Class<E> entityClass;
         private final E entity;
         private Mutiny.Session session;
         private Mutiny.StatelessSession statelessSession;
 
-        private From(Class<E> entityClass, E entity)
-        {
+        private From(Class<E> entityClass, E entity) {
             this.entityClass = Objects.requireNonNull(entityClass, "entityClass may not be null");
             this.entity = entity;
         }
@@ -75,8 +72,7 @@ public final class EA
          * @param session The mutiny session to use
          * @return This initializer
          */
-        public From<E, Q, I> withSession(Mutiny.Session session)
-        {
+        public From<E, Q, I> withSession(Mutiny.Session session) {
             this.session = Objects.requireNonNull(session, "session may not be null");
             this.statelessSession = null;
             return this;
@@ -88,8 +84,7 @@ public final class EA
          * @param statelessSession The mutiny stateless session to use
          * @return This initializer
          */
-        public From<E, Q, I> withSession(Mutiny.StatelessSession statelessSession)
-        {
+        public From<E, Q, I> withSession(Mutiny.StatelessSession statelessSession) {
             this.statelessSession = Objects.requireNonNull(statelessSession, "statelessSession may not be null");
             this.session = null;
             return this;
@@ -100,8 +95,7 @@ public final class EA
          *
          * @return The configured builder
          */
-        public Q withQueryBuilderOptions()
-        {
+        public Q withQueryBuilderOptions() {
             return createBuilder();
         }
 
@@ -111,44 +105,37 @@ public final class EA
          * @param queryBuilderOptions Additional builder configuration callback
          * @return The configured builder
          */
-        public Q withQueryBuilderOptions(Consumer<Q> queryBuilderOptions)
-        {
+        public Q withQueryBuilderOptions(Consumer<Q> queryBuilderOptions) {
             Q builder = createBuilder();
             queryBuilderOptions.accept(builder);
             return builder;
         }
 
-        private Q createBuilder()
-        {
+        private Q createBuilder() {
             E resolvedEntity = entity != null ? entity : instantiateEntity();
-            if (session != null)
-            {
+            if (session != null) {
                 return resolvedEntity.builder(session);
             }
-            if (statelessSession != null)
-            {
+            if (statelessSession != null) {
                 return resolvedEntity.builder(statelessSession);
             }
-            throw new EntityAssistException("No session is configured. Call withSession(...) before withQueryBuilderOptions().");
+            throw new EntityAssistException(
+                    "No session is configured. Call withSession(...) before withQueryBuilderOptions().");
         }
 
-        private E instantiateEntity()
-        {
-            try
-            {
+        private E instantiateEntity() {
+            try {
                 Constructor<E> constructor = entityClass.getDeclaredConstructor();
-                if (!constructor.canAccess(null))
-                {
+                if (!constructor.canAccess(null)) {
                     constructor.setAccessible(true);
                 }
                 return constructor.newInstance();
-            }
-            catch (Exception e)
-            {
-                throw new EntityAssistException("Unable to instantiate entity " + entityClass.getName() + ". Ensure a no-arg constructor exists.", e);
+            } catch (Exception e) {
+                throw new EntityAssistException(
+                        "Unable to instantiate entity " + entityClass.getName()
+                                + ". Ensure a no-arg constructor exists.",
+                        e);
             }
         }
     }
 }
-
-

@@ -46,10 +46,9 @@ import static com.entityassist.querybuilder.builders.IFilterExpression.isSingula
  */
 @Log4j2
 @SuppressWarnings({"unchecked", "unused"})
-public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends BaseEntity<E, J, I>, I extends Serializable>
-        extends DefaultQueryBuilder<J, E, I>
-        implements IQueryBuilder<J, E, I>
-{
+public abstract class QueryBuilder<
+                J extends QueryBuilder<J, E, I>, E extends BaseEntity<E, J, I>, I extends Serializable>
+        extends DefaultQueryBuilder<J, E, I> implements IQueryBuilder<J, E, I> {
     /**
      * Marks if this query is selected
      */
@@ -62,8 +61,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
     /**
      * Creates a query builder instance.
      */
-    protected QueryBuilder()
-    {
+    protected QueryBuilder() {
         // default constructor
     }
 
@@ -73,8 +71,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return if select should occur
      */
     @Override
-    public boolean onSelect()
-    {
+    public boolean onSelect() {
         return true;
     }
 
@@ -82,9 +79,8 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * Trigger events on the query when selects occur
      */
     @Override
-    public void onSelectExecution(Mutiny.SelectionQuery<?> query)
-    {
-        //For inheritance
+    public void onSelectExecution(Mutiny.SelectionQuery<?> query) {
+        // For inheritance
     }
 
     /**
@@ -117,8 +113,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @SuppressWarnings("unchecked")
     @NotNull
-    public J with(String name, QueryBuilder<?, E, ?> definition)
-    {
+    public J with(String name, QueryBuilder<?, E, ?> definition) {
         String cteName = resolveCteName(name);
         HibernateCriteriaBuilder cb = (HibernateCriteriaBuilder) getCriteriaBuilder();
         Field idField = findIdField();
@@ -142,10 +137,8 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
         JpaCteCriteria<Object> cte = mainQuery.with(cteName, definitionQuery);
         applyCteMembership(mainQuery, cte, idName, idAlias, idType);
 
-        CteExpression<Object> expression = new CteExpression<>()
-                .setName(cteName)
-                .setDefinition(definition)
-                .setGeneratedCte(cte);
+        CteExpression<Object> expression =
+                new CteExpression<>().setName(cteName).setDefinition(definition).setGeneratedCte(cte);
         getCtes().add(expression);
         return (J) this;
     }
@@ -169,11 +162,11 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @SuppressWarnings("unchecked")
     @NotNull
-    public J withRecursive(String name,
-                           QueryBuilder<?, E, ?> anchor,
-                           Function<JpaCteCriteria<Object>, AbstractQuery<Object>> recursiveProducer,
-                           boolean unionAll)
-    {
+    public J withRecursive(
+            String name,
+            QueryBuilder<?, E, ?> anchor,
+            Function<JpaCteCriteria<Object>, AbstractQuery<Object>> recursiveProducer,
+            boolean unionAll) {
         String cteName = resolveCteName(name);
         HibernateCriteriaBuilder cb = (HibernateCriteriaBuilder) getCriteriaBuilder();
         Field idField = findIdField();
@@ -214,12 +207,12 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * root using a sub-query over the registered CTE.
      */
     @SuppressWarnings("unchecked")
-    private void applyCteMembership(JpaCriteriaQuery<?> mainQuery,
-                                    JpaCteCriteria<Object> cte,
-                                    String idName,
-                                    String idAlias,
-                                    Class<Object> idType)
-    {
+    private void applyCteMembership(
+            JpaCriteriaQuery<?> mainQuery,
+            JpaCteCriteria<Object> cte,
+            String idName,
+            String idAlias,
+            Class<Object> idType) {
         JpaSubQuery<Object> sub = (JpaSubQuery<Object>) mainQuery.subquery(idType);
         JpaRoot<Object> cteSubRoot = sub.from(cte);
         sub.select(cteSubRoot.get(idAlias));
@@ -261,8 +254,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @SuppressWarnings("unchecked")
     @NotNull
-    public J withRecursiveHierarchy(String name, QueryBuilder<?, E, ?> anchor, String parentAttribute)
-    {
+    public J withRecursiveHierarchy(String name, QueryBuilder<?, E, ?> anchor, String parentAttribute) {
         String cteName = resolveCteName(name);
         HibernateCriteriaBuilder cb = (HibernateCriteriaBuilder) getCriteriaBuilder();
         Field idField = findIdField();
@@ -284,8 +276,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
         JpaCriteriaQuery<?> mainQuery = (JpaCriteriaQuery<?>) getCriteriaQuery();
 
         // Recursive member: SELECT c.<id> FROM entity c, cte WHERE c.<parent> = cte.<idAlias>
-        Function<JpaCteCriteria<Object>, AbstractQuery<Object>> recursiveProducer = cteRef ->
-        {
+        Function<JpaCteCriteria<Object>, AbstractQuery<Object>> recursiveProducer = cteRef -> {
             JpaCriteriaQuery<Object> recursive = cb.createQuery(idType);
             JpaRoot<E> child = recursive.from(entityClass);
             JpaRoot<Object> parentRef = recursive.from(cteRef);
@@ -317,11 +308,9 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @param path The dot-separated attribute path
      * @return The resolved path expression
      */
-    private Path<Object> traversePath(From<?, ?> root, String path)
-    {
+    private Path<Object> traversePath(From<?, ?> root, String path) {
         Path<?> current = root;
-        for (String segment : path.split("\\."))
-        {
+        for (String segment : path.split("\\.")) {
             current = current.get(segment);
         }
         //noinspection unchecked
@@ -333,21 +322,18 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      *
      * @return The identifier field
      */
-    private Field findIdField()
-    {
+    private Field findIdField() {
         Class<?> current = getEntityClass();
-        while (current != null && current != Object.class)
-        {
-            for (Field field : current.getDeclaredFields())
-            {
-                if (field.isAnnotationPresent(jakarta.persistence.Id.class))
-                {
+        while (current != null && current != Object.class) {
+            for (Field field : current.getDeclaredFields()) {
+                if (field.isAnnotationPresent(jakarta.persistence.Id.class)) {
                     return field;
                 }
             }
             current = current.getSuperclass();
         }
-        throw new com.entityassist.EntityAssistException("No @Id field found on " + getEntityClass().getName() + " - CTE support requires a single @Id field");
+        throw new com.entityassist.EntityAssistException(
+                "No @Id field found on " + getEntityClass().getName() + " - CTE support requires a single @Id field");
     }
 
     /**
@@ -356,13 +342,12 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @param name The requested name, may be {@code null} or blank
      * @return A non-blank CTE name
      */
-    private String resolveCteName(String name)
-    {
-        if (!Strings.isNullOrEmpty(name))
-        {
+    private String resolveCteName(String name) {
+        if (!Strings.isNullOrEmpty(name)) {
             return name;
         }
-        return "cte_" + Integer.toHexString(System.identityHashCode(this)) + "_" + getCtes().size();
+        return "cte_" + Integer.toHexString(System.identityHashCode(this)) + "_"
+                + getCtes().size();
     }
 
     /**
@@ -371,15 +356,12 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return Uni with a Long result, or a failure if onSelect() returns false
      */
     @Override
-    public Uni<Long> getCount()
-    {
-        if (!selected)
-        {
+    public Uni<Long> getCount() {
+        if (!selected) {
             selectCount();
             select();
         }
-        if (onSelect())
-        {
+        if (onSelect()) {
             Mutiny.SelectionQuery<Long> query = getQueryCount();
             applyCache(query);
             applyReadOnly(query);
@@ -387,7 +369,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
             return query.getSingleResult();
         }
         return Uni.createFrom()
-                       .failure(new NoResultException("No results found for the given criteria - onSelect() returned false"));
+                .failure(new NoResultException("No results found for the given criteria - onSelect() returned false"));
     }
 
     /**
@@ -397,17 +379,13 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return A built typed query
      */
     @Override
-    public <T> Mutiny.SelectionQuery<T> getQuery()
-    {
-        if (!selected)
-        {
+    public <T> Mutiny.SelectionQuery<T> getQuery() {
+        if (!selected) {
             select();
         }
-        if(isStateless())
-        {
+        if (isStateless()) {
             return getEntityManagerStateless().createQuery(getCriteriaQuery());
-        }else
-            return getEntityManager().createQuery(getCriteriaQuery());
+        } else return getEntityManager().createQuery(getCriteriaQuery());
     }
 
     /**
@@ -417,18 +395,14 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return A built typed query
      */
     @Override
-    public <T> Mutiny.SelectionQuery<T> getQueryCount()
-    {
-        if (!selected)
-        {
+    public <T> Mutiny.SelectionQuery<T> getQueryCount() {
+        if (!selected) {
             selectCount();
             select();
         }
-        if(isStateless())
-        {
+        if (isStateless()) {
             return getEntityManagerStateless().createQuery(getCriteriaQuery());
-        }else
-            return getEntityManager().createQuery(getCriteriaQuery());
+        } else return getEntityManager().createQuery(getCriteriaQuery());
     }
 
     /**
@@ -438,25 +412,18 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @SuppressWarnings({"UnusedReturnValue"})
     @NotNull
-    private J select()
-    {
-        if (!selected)
-        {
+    private J select() {
+        if (!selected) {
             getJoins().forEach(this::processJoins);
-            if (!isDelete() && !isUpdate())
-            {
+            if (!isDelete() && !isUpdate()) {
                 processCriteriaQuery();
-            }
-            else if (isDelete())
-            {
+            } else if (isDelete()) {
                 CriteriaDelete<E> cq = getCriteriaDelete();
                 List<Predicate> allWheres = new ArrayList<>(getFilters());
                 Predicate[] preds = new Predicate[allWheres.size()];
                 preds = allWheres.toArray(preds);
                 cq.where(preds);
-            }
-            else if (isUpdate())
-            {
+            } else if (isUpdate()) {
                 CriteriaUpdate<E> cq = getCriteriaUpdate();
                 List<Predicate> allWheres = new ArrayList<>(getFilters());
                 Predicate[] preds = new Predicate[allWheres.size()];
@@ -475,10 +442,8 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      *
      * @param query The query to apply to
      */
-    private void applyCache(Mutiny.SelectionQuery<?> query)
-    {
-        if (!Strings.isNullOrEmpty(getCacheName()))
-        {
+    private void applyCache(Mutiny.SelectionQuery<?> query) {
+        if (!Strings.isNullOrEmpty(getCacheName())) {
             query.setCacheable(true);
             query.setCacheRegion(getCacheRegion());
             query.setCacheRetrieveMode(CacheRetrieveMode.USE);
@@ -496,10 +461,8 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      *
      * @param query The query to apply to
      */
-    private void applyReadOnly(Mutiny.SelectionQuery<?> query)
-    {
-        if (isReadOnly())
-        {
+    private void applyReadOnly(Mutiny.SelectionQuery<?> query) {
+        if (isReadOnly()) {
             query.setReadOnly(true);
             query.setFlushMode(FlushMode.MANUAL);
         }
@@ -508,51 +471,38 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
     /**
      * Builds up the criteria query to perform (Criteria Query Only)
      */
-    private void processCriteriaQuery()
-    {
+    private void processCriteriaQuery() {
         CriteriaQuery<E> cq = getCriteriaQuery();
         List<Predicate> allWheres = new ArrayList<>(getFilters());
         Predicate[] preds = new Predicate[allWheres.size()];
         preds = allWheres.toArray(preds);
         getCriteriaQuery().where(preds);
-        for (Expression<?> p : getGroupBys())
-        {
+        for (Expression<?> p : getGroupBys()) {
             cq.groupBy(p);
         }
 
-        for (Expression<?> expression : getHavingExpressions())
-        {
+        for (Expression<?> expression : getHavingExpressions()) {
             cq.having((Expression<Boolean>) expression);
         }
 
-        if (!getOrderBys().isEmpty())
-        {
+        if (!getOrderBys().isEmpty()) {
             List<Order> orderBys = new ArrayList<>();
-            getOrderBys().forEach((key, value) ->
-                                          orderBys.add(processOrderBys(key, value)));
+            getOrderBys().forEach((key, value) -> orderBys.add(processOrderBys(key, value)));
             cq.orderBy(orderBys);
         }
 
-        if (getSelections().isEmpty())
-        {
+        if (getSelections().isEmpty()) {
             getCriteriaQuery().select(getRoot());
-        }
-        else if (getSelections().size() > 1)
-        {
-            if (getConstruct() != null)
-            {
+        } else if (getSelections().size() > 1) {
+            if (getConstruct() != null) {
                 ArrayList<Selection<?>> aS = new ArrayList<>(getSelections());
                 Selection<?>[] selections = aS.toArray(new Selection[0]);
                 CompoundSelection<?> cs = getCriteriaBuilder().construct(getConstruct(), selections);
                 getCriteriaQuery().select(cs);
-            }
-            else
-            {
+            } else {
                 getCriteriaQuery().multiselect(new ArrayList<>(getSelections()));
             }
-        }
-        else
-        {
+        } else {
             getSelections().forEach(a -> getCriteriaQuery().select(a));
         }
     }
@@ -563,33 +513,22 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @param key   The attribute to apply
      * @param value The value to use
      */
-    private Order processOrderBys(Attribute<?, ?> key, OrderByType value)
-    {
+    private Order processOrderBys(Attribute<?, ?> key, OrderByType value) {
         //noinspection EnhancedSwitchMigration
-        switch (value)
-        {
-
-            case DESC:
-            {
-                if (isSingularAttribute(key))
-                {
+        switch (value) {
+            case DESC: {
+                if (isSingularAttribute(key)) {
                     return getCriteriaBuilder().desc(getRoot().get((SingularAttribute<?, ?>) key));
-                }
-                else if (isPluralOrMapAttribute(key))
-                {
+                } else if (isPluralOrMapAttribute(key)) {
                     return getCriteriaBuilder().desc(getRoot().get((PluralAttribute<?, ?, ?>) key));
                 }
                 return getCriteriaBuilder().desc(getRoot().get((SingularAttribute<?, ?>) key));
             }
             case ASC:
-            default:
-            {
-                if (isSingularAttribute(key))
-                {
+            default: {
+                if (isSingularAttribute(key)) {
                     return getCriteriaBuilder().asc(getRoot().get((SingularAttribute<?, ?>) key));
-                }
-                else if (isPluralOrMapAttribute(key))
-                {
+                } else if (isPluralOrMapAttribute(key)) {
                     return getCriteriaBuilder().asc(getRoot().get((PluralAttribute<?, ?, ?>) key));
                 }
                 return getCriteriaBuilder().asc(getRoot().get((SingularAttribute<?, ?>) key));
@@ -602,36 +541,27 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      *
      * @param executor Processes the joins into the expression
      */
-    private void processJoins(JoinExpression<?, ?, ?> executor)
-    {
+    private void processJoins(JoinExpression<?, ?, ?> executor) {
         Attribute<?, ?> value = executor.getAttribute();
         JoinType jt = executor.getJoinType();
         List<Predicate> onClause = new ArrayList<>();
-        if (executor.getOnBuilder() != null)
-        {
-            executor.getOnBuilder()
-                    .select();
-            onClause.addAll(executor.getOnBuilder()
-                                    .getFilters());
+        if (executor.getOnBuilder() != null) {
+            executor.getOnBuilder().select();
+            onClause.addAll(executor.getOnBuilder().getFilters());
         }
 
         Join<?, ?> join;
-        if (executor.getGeneratedRoot() == null)
-        {
+        if (executor.getGeneratedRoot() == null) {
             join = getRoot().join(value.getName(), jt);
-        }
-        else
-        {
-            //join = getRoot().join(value.getName(), jt);
+        } else {
+            // join = getRoot().join(value.getName(), jt);
             join = executor.getGeneratedRoot();
         }
-        if (!onClause.isEmpty())
-        {
-            join = join.on(onClause.toArray(new Predicate[]{}));
+        if (!onClause.isEmpty()) {
+            join = join.on(onClause.toArray(new Predicate[] {}));
         }
         QueryBuilder<?, ?, ?> key = executor.getExecutor();
-        if (key != null)
-        {
+        if (key != null) {
             key.reset(join);
             key.select();
             getSelections().addAll(key.getSelections());
@@ -649,30 +579,25 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @Override
     @SuppressWarnings({"Duplicates", "unused"})
-    public <T> Uni<List<T>> getResultStream(Class<T> resultType)
-    {
-        if (!selected)
-        {
+    public <T> Uni<List<T>> getResultStream(Class<T> resultType) {
+        if (!selected) {
             select();
         }
-        if (onSelect())
-        {
+        if (onSelect()) {
             Mutiny.SelectionQuery<T> query = getQuery();
             applyCache(query);
             applyReadOnly(query);
-            if (getMaxResults() != null)
-            {
+            if (getMaxResults() != null) {
                 query.setMaxResults(getMaxResults());
             }
-            if (getFirstResults() != null)
-            {
+            if (getFirstResults() != null) {
                 query.setFirstResult(getFirstResults());
             }
             onSelectExecution(query);
             return query.getResultList();
         }
         return Uni.createFrom()
-                       .failure(new NoResultException("No results found for the given criteria - onSelect() returned false"));
+                .failure(new NoResultException("No results found for the given criteria - onSelect() returned false"));
     }
 
     /**
@@ -681,8 +606,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return An optional of the result
      */
     @Override
-    public Uni<E> get()
-    {
+    public Uni<E> get() {
         return get(this.returnFirst);
     }
 
@@ -694,8 +618,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @Override
     @NotNull
-    public Uni<E> get(boolean returnFirst)
-    {
+    public Uni<E> get(boolean returnFirst) {
         this.returnFirst = returnFirst;
         return get(getEntityClass());
     }
@@ -705,8 +628,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      *
      * @return The concrete builder class
      */
-    public Class<J> getMeClass()
-    {
+    public Class<J> getMeClass() {
         return (Class<J>) getClass();
     }
 
@@ -719,39 +641,35 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
     @Override
     @SuppressWarnings({"unused"})
     @NotNull
-    public <T> Uni<T> get(@NotNull Class<T> asType)
-    {
-        if (!selected)
-        {
+    public <T> Uni<T> get(@NotNull Class<T> asType) {
+        if (!selected) {
             select();
         }
-        if (onSelect())
-        {
+        if (onSelect()) {
             Mutiny.SelectionQuery<T> query = getQuery();
-            if (getMaxResults() != null)
-            {
+            if (getMaxResults() != null) {
                 query.setMaxResults(getMaxResults());
-            }else {
-              query.setMaxResults(1);
+            } else {
+                query.setMaxResults(1);
             }
-            if (getFirstResults() != null)
-            {
+            if (getFirstResults() != null) {
                 query.setFirstResult(getFirstResults());
             }
             applyCache(query);
             applyReadOnly(query);
             onSelectExecution(query);
             Uni<T> j;
-                return query.getSingleResult()
-                           .onFailure(NonUniqueResultException.class)
-                           .invoke(a->log.fatal("getSingle instead of getAll, or filters not correct getSingleResult - " + getEntityClass().getCanonicalName() + " - " + getMeClass(),a))
-                           .invoke(res -> {
-                               if(res instanceof BaseEntity)
-                                ((BaseEntity<?, ?, ?>) res).setFake(false);
-                           });
+            return query.getSingleResult()
+                    .onFailure(NonUniqueResultException.class)
+                    .invoke(a -> log.fatal(
+                            "getSingle instead of getAll, or filters not correct getSingleResult - "
+                                    + getEntityClass().getCanonicalName() + " - " + getMeClass(),
+                            a))
+                    .invoke(res -> {
+                        if (res instanceof BaseEntity) ((BaseEntity<?, ?, ?>) res).setFake(false);
+                    });
         }
-        return Uni.createFrom()
-                       .failure(new NoResultException("No results found for the given criteria"));
+        return Uni.createFrom().failure(new NoResultException("No results found for the given criteria"));
     }
 
     /**
@@ -761,8 +679,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @Override
     @SuppressWarnings("WeakerAccess")
-    public boolean isReturnFirst()
-    {
+    public boolean isReturnFirst() {
         return returnFirst;
     }
 
@@ -775,8 +692,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
     @Override
     @SuppressWarnings({"unchecked", "unused"})
     @NotNull
-    public @org.jspecify.annotations.NonNull J setReturnFirst(boolean returnFirst)
-    {
+    public @org.jspecify.annotations.NonNull J setReturnFirst(boolean returnFirst) {
         this.returnFirst = returnFirst;
         return (J) this;
     }
@@ -787,8 +703,7 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return A list of entities returned
      */
     @Override
-    public Uni<List<E>> getAll()
-    {
+    public Uni<List<E>> getAll() {
         return getAll(getEntityClass());
     }
 
@@ -802,38 +717,32 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
     @Override
     @SuppressWarnings({"Duplicates", "unused"})
     @NotNull
-    public <T> Uni<List<T>> getAll(Class<T> returnClassType)
-    {
-        if (!selected)
-        {
+    public <T> Uni<List<T>> getAll(Class<T> returnClassType) {
+        if (!selected) {
             select();
         }
-        if (onSelect())
-        {
+        if (onSelect()) {
             Mutiny.SelectionQuery<T> query = getQuery();
             applyCache(query);
             applyReadOnly(query);
-            if (getMaxResults() != null)
-            {
+            if (getMaxResults() != null) {
                 query.setMaxResults(getMaxResults());
             }
-            if (getFirstResults() != null)
-            {
+            if (getFirstResults() != null) {
                 query.setFirstResult(getFirstResults());
             }
             onSelectExecution(query);
             return query.getResultList().invoke(res -> {
-                for (T result : res)
-                {
-                    if (result instanceof BaseEntity<?, ?, ?> entity)
-                    {
+                for (T result : res) {
+                    if (result instanceof BaseEntity<?, ?, ?> entity) {
                         entity.setFake(false);
                     }
                 }
             });
         }
         return Uni.createFrom()
-                       .failure(new NoResultException("Query could not run for the given criteria - onSelect() returned false"));
+                .failure(new NoResultException(
+                        "Query could not run for the given criteria - onSelect() returned false"));
     }
 
     /**
@@ -846,23 +755,18 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return number of results deleted
      */
     @Override
-    public Uni<Integer> delete()
-    {
-        if (getFilters().isEmpty())
-        {
-            throw new UnsupportedOperationException("Calling the delete method with no filters. This will truncate the table. Rather call truncate()");
+    public Uni<Integer> delete() {
+        if (getFilters().isEmpty()) {
+            throw new UnsupportedOperationException(
+                    "Calling the delete method with no filters. This will truncate the table. Rather call truncate()");
         }
         CriteriaDelete<E> deletion = getCriteriaBuilder().createCriteriaDelete(getEntityClass());
         reset(deletion.from(getEntityClass()));
         setCriteriaDelete(deletion);
         select();
-        if(isStateless())
-        {
-            return getEntityManagerStateless().createQuery(deletion)
-                       .executeUpdate();
-        }else
-            return getEntityManager().createQuery(deletion)
-                       .executeUpdate();
+        if (isStateless()) {
+            return getEntityManagerStateless().createQuery(deletion).executeUpdate();
+        } else return getEntityManager().createQuery(deletion).executeUpdate();
     }
 
     /**
@@ -872,16 +776,12 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      * @return This
      */
     @Override
-    public Uni<E> delete(E entity)
-    {
-        if (isStateless())
-        {
+    public Uni<E> delete(E entity) {
+        if (isStateless()) {
             return getEntityManagerStateless().delete(entity).map(_ -> entity);
         }
-        return getEntityManager().remove(entity)
-                       .map(_ -> entity);
+        return getEntityManager().remove(entity).map(_ -> entity);
     }
-
 
     /**
      * Returns the number of rows affected by the delete.
@@ -891,19 +791,14 @@ public abstract class QueryBuilder<J extends QueryBuilder<J, E, I>, E extends Ba
      */
     @Override
     @SuppressWarnings({"unused"})
-    public Uni<Integer> truncate()
-    {
+    public Uni<Integer> truncate() {
         CriteriaDelete<E> deletion = getCriteriaBuilder().createCriteriaDelete(getEntityClass());
         setCriteriaDelete(deletion);
         reset(deletion.from(getEntityClass()));
         getFilters().clear();
         select();
-        if(isStateless())
-        {
-            return getEntityManagerStateless().createQuery(deletion)
-                       .executeUpdate();
-        }else
-            return getEntityManager().createQuery(deletion)
-                       .executeUpdate();
+        if (isStateless()) {
+            return getEntityManagerStateless().createQuery(deletion).executeUpdate();
+        } else return getEntityManager().createQuery(deletion).executeUpdate();
     }
 }

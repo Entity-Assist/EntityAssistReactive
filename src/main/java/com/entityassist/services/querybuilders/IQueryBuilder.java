@@ -16,9 +16,7 @@ import java.util.List;
  * @param <I> The entity ID type
  */
 @SuppressWarnings({"unused", "UnusedReturnValue"})
-public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>,
-        E extends IBaseEntity<E, J, I>,
-        I extends Serializable>
+public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>, E extends IBaseEntity<E, J, I>, I extends Serializable>
         extends IDefaultQueryBuilder<J, E, I> {
     /**
      * Trigger if select should happen
@@ -64,7 +62,6 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>,
      * @param <T>        The Class for the type to gerenify
      * @return A stream of the type
      */
-
     <T> Uni<List<T>> getResultStream(Class<T> resultType);
 
     /**
@@ -90,7 +87,6 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>,
      * @param <T>    The expected return type
      * @return Optional of the given class type (which should be a select column)
      */
-
     <T> Uni<T> get(Class<T> asType);
 
     /**
@@ -98,7 +94,6 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>,
      *
      * @return If the first record must be returned
      */
-
     boolean isReturnFirst();
 
     /**
@@ -107,7 +102,6 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>,
      * @param returnFirst if must return first
      * @return J
      */
-
     J setReturnFirst(boolean returnFirst);
 
     /**
@@ -124,7 +118,6 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>,
      * @param <T>             The type of the column returned
      * @return The type of the column returned
      */
-
     <T> Uni<List<T>> getAll(Class<T> returnClassType);
 
     /**
@@ -153,5 +146,4 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>,
      * @return The number of records deleted
      */
     Uni<Integer> truncate();
-
 }
