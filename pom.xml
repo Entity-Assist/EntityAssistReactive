@@ -29,7 +29,7 @@
     <repositories>
         <repository>
             <id>packages</id>
-            <name>GuicedEE GitHub Packages</name>
+            <name>Guiced GitHub Packages</name>
             <url>https://maven.pkg.github.com/guicedee/packages</url>
             <releases>
                 <enabled>true</enabled>

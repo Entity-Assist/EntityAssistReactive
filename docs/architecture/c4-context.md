@@ -3,13 +3,13 @@
 ```mermaid
 C4Context
     title EntityAssistReactive — Context
-    Person(dev, "GuicedEE Developer", "Implements reactive services and domain entities")
-    System(c_app, "Consuming GuicedEE Service", "Micro/monolith service that embeds the EntityAssistReactive module")
+    Person(dev, "Guiced Developer", "Implements reactive services and domain entities")
+    System(c_app, "Consuming Guiced Service", "Micro/monolith service that embeds the EntityAssistReactive module")
     System_Boundary(ea, "EntityAssistReactive Library") {
         System(ealib, "EntityAssistReactive", "CRTP query builders + base entities")
     }
     System_Ext(db, "PostgreSQL Cluster", "Holds tenant data via Vert.x Pg Client")
-    System_Ext(ci, "GitHub Actions", "Build + release workflow reusing GuicedEE templates")
+    System_Ext(ci, "GitHub Actions", "Build + release workflow reusing Guiced templates")
 
     Rel(dev, c_app, "Implements features using")
     Rel(c_app, ealib, "Depends on", "Maven + JPMS")

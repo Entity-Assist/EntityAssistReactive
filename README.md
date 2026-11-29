@@ -14,9 +14,9 @@
 <!-- Tech icons row -->
 ![Hibernate Reactive](https://img.shields.io/badge/Hibernate-Reactive_7-59666C?logo=hibernate)
 ![Mutiny](https://img.shields.io/badge/Mutiny-1.x-0A7)
-![GuicedEE](https://img.shields.io/badge/GuicedEE-Persistence-0A7)
+![Guiced](https://img.shields.io/badge/GuicedEE-Persistence-0A7)
 
-CRTP-first, reactive persistence toolkit for [GuicedEE](https://github.com/GuicedEE) services.
+CRTP-first, reactive persistence toolkit for [Guiced](https://github.com/GuicedEE) services.
 Provides a fluent entity and query-builder DSL on top of **Vert.x 5**, **Hibernate Reactive 7**, and **Mutiny**, with PostgreSQL as the default driver via Vert.x reactive SQL clients.
 Domain entities and repositories become expressive, type-safe, and truly non-blocking.
 
@@ -29,7 +29,7 @@ server with ID `packages` to `~/.m2/settings.xml`, using your GitHub username
 and a classic personal access token with `read:packages`. In your own
 application, use the same ID for the GitHub Packages repository at
 `https://maven.pkg.github.com/guicedee/packages`.
-[View GuicedEE Packages](https://github.com/GuicedEE/Packages/packages)
+[View Guiced Packages](https://github.com/GuicedEE/Packages/packages)
 
 ```xml
 <dependency>
@@ -61,7 +61,7 @@ implementation("com.entityassist:entity-assist-reactive:2.0.0")
 - **JPA Attribute Converters** — built-in `LocalDate`, `LocalDateTime`, and `LocalDate↔Timestamp` converters
 - **`ActiveFlag` lifecycle enum** — rich status model with ranged query helpers (`getActiveRange()`, `getVisibleRangeAndUp()`, etc.)
 - **Cache integration** — `setCacheRegion()` / `setCacheName()` for second-level cache hints on queries
-- **JPMS / SPI ready** — fits GuicedEE bootstrap and lifecycle; ServiceLoader-driven module discovery
+- **JPMS / SPI ready** — fits Guiced bootstrap and lifecycle; ServiceLoader-driven module discovery
 
 ## 🚀 Quick Start
 
@@ -415,7 +415,7 @@ sessionFactory.withSession(session ->
 
 ### Database Module
 
-Database connections are configured via GuicedEE `DatabaseModule` subclasses annotated with `@EntityManager`.
+Database connections are configured via Guiced `DatabaseModule` subclasses annotated with `@EntityManager`.
 See `src/test/java/com/test/EntityAssistReactiveDBModule.java` for a complete template:
 
 ```java

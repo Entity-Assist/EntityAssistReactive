@@ -3,10 +3,10 @@
 ```mermaid
 C4Container
     title Containers using EntityAssistReactive
-    Person(dev, "GuicedEE Developer")
+    Person(dev, "Guiced Developer")
 
     System_Boundary(app, "Consuming Service") {
-        Container(vertx, "Vert.x Reactive Service", "Java 25 / GuicedEE", "Hosts business modules and injects EntityAssistReactive")
+        Container(vertx, "Vert.x Reactive Service", "Java 25 / Guiced", "Hosts business modules and injects EntityAssistReactive")
         ContainerDb(pg, "PostgreSQL", "Managed cluster", "Tenant + metadata tables")
         Container(ea, "EntityAssistReactive Module", "Jar (com.entityassist)", "CRTP entities, query builders, converters")
     }

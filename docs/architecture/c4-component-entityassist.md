@@ -8,7 +8,7 @@ C4Component
         Component(queryBuilder, "QueryBuilder/QueryBuilderRoot", "Hibernate Criteria Composer", "Builds predicates, joins, cache hints")
         Component(converters, "Converters & Enums", "JPA AttributeConverters", "Translate temporal + enum values")
         Component(services, "Service Interfaces", "Interfaces (IRootEntity/IQueryBuilder)", "Define contracts for CRTP implementations")
-        Component(guice, "IGuiceContext Integration", "GuicedEE", "Provides builders + Mutiny sessions")
+        Component(guice, "IGuiceContext Integration", "Guiced", "Provides builders + Mutiny sessions")
     }
     Container(mut, "Mutiny Session Factory", "Hibernate Reactive", "Produces Session/StatelessSession")
     Container(vertx, "Vert.x Reactive DB Client", "Vert.x 5", "Executes SQL against driver-selected database")

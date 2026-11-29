@@ -6,8 +6,8 @@ This directory contains the Stage 1 diagrams and narratives required by the do
 
 | Artifact | Purpose |
 | --- | --- |
-| [c4-context.md](c4-context.md) | Shows how EntityAssistReactive fits between GuicedEE services, developers, GitHub Actions, and Vert.x reactive database drivers (PostgreSQL by default). |
-| [c4-container.md](c4-container.md) | Details the major runtime containers: EntityAssist module, consuming GuicedEE service, CI/CD, and the database boundary. |
+| [c4-context.md](c4-context.md) | Shows how EntityAssistReactive fits between Guiced services, developers, GitHub Actions, and Vert.x reactive database drivers (PostgreSQL by default). |
+| [c4-container.md](c4-container.md) | Details the major runtime containers: EntityAssist module, consuming Guiced service, CI/CD, and the database boundary. |
 | [c4-component-entityassist.md](c4-component-entityassist.md) | Breaks the module into CRTP entities, query builders, Mutiny sessions, converters, and Guice wiring. |
 | [sequence-persist-flow.md](sequence-persist-flow.md) | Documents the “entity persist” flow from developer call → builder → Mutiny session → Vert.x reactive database driver (e.g., Postgres). |
 | [sequence-query-flow.md](sequence-query-flow.md) | Shows a read/query path with filter composition and caching hooks. |
@@ -32,7 +32,7 @@ This directory contains the Stage 1 diagrams and narratives required by the do
 
 ## Dependency & Integration Map
 
-- **Internal Modules:** `com.entityassist` exports converters, enums, exceptions, query builders, and service interfaces. `module-info.java` declares transitive requirements on GuicedEE Vert.x persistence, Hibernate Reactive, Mutiny, and JDBC modules.
+- **Internal Modules:** `com.entityassist` exports converters, enums, exceptions, query builders, and service interfaces. `module-info.java` declares transitive requirements on Guiced Vert.x persistence, Hibernate Reactive, Mutiny, and JDBC modules.
 - **External Services:** Any Vert.x-supported reactive database driver may host live data (PostgreSQL is the default today); `db/entityAssistTestDB.mv.db` provides an H2-style artifact for local testing.
 - **Tooling:** Maven orchestrates builds; Lombok handles annotations; GitHub Actions reuses `GuicedEE/Workflows`. Future docs must describe how to regenerate dependency-reduced POMs without breaking the forward-only policy.
 
