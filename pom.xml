@@ -76,12 +76,12 @@
                 <artifactId>bom</artifactId>
                 <type>pom</type>
                 <scope>import</scope>
-                <version>${guicedee.version}</version>
+                <version>${guiced.version}</version>
             </dependency>
                  <dependency>
                 <groupId>guiced.net</groupId>
                 <artifactId>standalone-bom</artifactId>
-                <version>${guicedee.version}</version>
+                <version>${guiced.version}</version>
                 <scope>import</scope>
                 <type>pom</type>
             </dependency>
@@ -90,7 +90,7 @@
                 <artifactId>tests-bom</artifactId>
                 <type>pom</type>
                 <scope>import</scope>
-                <version>${guicedee.version}</version>
+                <version>${guiced.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
