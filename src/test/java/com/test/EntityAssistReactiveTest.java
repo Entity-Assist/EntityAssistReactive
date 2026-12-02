@@ -5,6 +5,7 @@ import com.google.inject.name.Names;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.persistence.PersistService;
 import com.guicedee.persistence.bind.JtaPersistService;
+import com.entityassist.EA;
 import com.entityassist.enumerations.Operand;
 import io.smallrye.mutiny.Uni;
 import lombok.extern.log4j.Log4j2;
@@ -15,7 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -61,6 +64,82 @@ public class EntityAssistReactiveTest {
     private Uni<String> projectedName(Mutiny.Session session, String id, boolean readOnly) {
         var query = new EntityClass().builder(session).where("id", Operand.Equals, id);
         return query.selectColumn(query.getAttribute("name")).setReadOnly(readOnly).get(String.class);
+    }
+
+    @Test
+    void existsChecksFilteredRowsBeforePagination() {
+        var first = new EntityClass().setId("exists-1").setName("exists-match");
+        var second = new EntityClass().setId("exists-2").setName("exists-match");
+        sessionFactory.withTransaction((session, tx) -> session.persistAll(first, second)
+                .chain(() -> new EntityClass().builder(session)
+                        .where("name", Operand.Equals, "exists-match")
+                        .setFirstResults(10)
+                        .exists())
+                .invoke(found -> assertTrue(found)))
+                .chain(() -> sessionFactory.withStatelessSession(session -> {
+                    var matches = new EntityClass().builder(session).where("name", Operand.Equals, "exists-match");
+                    return matches.exists()
+                            .invoke(found -> assertTrue(found))
+                            .chain(matches::getCount)
+                            .invoke(total -> assertEquals(2L, total))
+                            .chain(() -> matches.getAll())
+                            .invoke(rows -> assertEquals(2, rows.size()))
+                            .chain(() -> new EntityClass().builder(session)
+                                    .where("name", Operand.Equals, "exists-missing")
+                                    .exists())
+                            .invoke(found -> assertFalse(found));
+                }))
+                .await().atMost(java.time.Duration.ofSeconds(30));
+    }
+
+    @Test
+    void optionalLookupsAndIdListsUseTheConfiguredFilters() {
+        var saved = new EntityClass().setId("lookup-id").setName("stored name");
+        sessionFactory.withStatelessTransaction(session -> session.insert(saved)
+                .chain(() -> new EntityClass().builder(session).find(saved.getId()).getOrNull())
+                .invoke(row -> assertEquals(saved.getId(), row.getId()))
+                .chain(() -> {
+                    var query = new EntityClass().builder(session)
+                            .find(java.util.List.of(saved.getId(), "missing-id", saved.getId()));
+                    return query.selectColumn(query.getAttribute("name")).getOrNull(String.class);
+                })
+                .invoke(name -> assertEquals("stored name", name))
+                .chain(() -> EA.selectById(session, EntityClass.class, EntityClass_.id, saved.getId(), EntityClass_.name)
+                        .getSingleResult())
+                .invoke(name -> assertEquals("stored name", name))
+                .chain(() -> new EntityClass().builder(session).find("missing-id").getOrNull())
+                .invoke(row -> assertNull(row))
+                .chain(() -> new EntityClass().builder(session).find(java.util.List.<String>of()).exists())
+                .invoke(found -> assertFalse(found)))
+                .await().atMost(java.time.Duration.ofSeconds(30));
+    }
+
+    @Test
+    void groupedProjectionKeepsEveryGroupAndHavingPredicate() {
+        var a = new EntityClass().setId("group-a").setName("group-one").setDescription("north");
+        var b = new EntityClass().setId("group-b").setName("group-one").setDescription("north");
+        var c = new EntityClass().setId("group-c").setName("group-one").setDescription("south");
+        var d = new EntityClass().setId("group-d").setName("group-two").setDescription("north");
+        var e = new EntityClass().setId("group-e").setName("group-two").setDescription("north");
+        sessionFactory.withStatelessTransaction(session -> session.insertAll(a, b, c, d, e)
+                .chain(() -> {
+                    var query = new EntityClass().builder(session)
+                            .where("name", Operand.Like, "group-%")
+                            .groupBy(EntityClass_.name).groupBy(EntityClass_.description)
+                            .selectColumn(EntityClass_.name).selectColumn(EntityClass_.description)
+                            .selectCount(EntityClass_.id);
+                    var cb = query.getCriteriaBuilder();
+                    query.getHavingExpressions().add(cb.gt(cb.count(query.getRoot()), 1L));
+                    query.getHavingExpressions().add(cb.equal(query.getRoot().get("name"), "group-one"));
+                    return query.getCount()
+                            .invoke(groups -> assertEquals(1L, groups))
+                            .chain(() -> query.getAll(Object[].class));
+                })
+                .invoke(rows -> {
+                    assertEquals(1, rows.size());
+                    org.junit.jupiter.api.Assertions.assertArrayEquals(new Object[]{"group-one", "north", 2L}, rows.getFirst());
+                }))
+                .await().atMost(java.time.Duration.ofSeconds(30));
     }
 
     @Test

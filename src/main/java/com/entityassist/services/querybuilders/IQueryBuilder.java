@@ -40,6 +40,12 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>, E extends IBase
     Uni<Long> getCount();
 
     /**
+     * Tests whether any rows match the criteria, before result pagination.
+     * @return a single boolean without loading matching entities
+     */
+    Uni<Boolean> exists();
+
+    /**
      * Returns the generated query, always created new
      *
      * @param <T> Any type returned
@@ -70,6 +76,12 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>, E extends IBase
      * @return An optional of the result
      */
     Uni<E> get();
+
+    /** Like {@link #get()}, returning a null item when no row matches. */
+    Uni<E> getOrNull();
+
+    /** Like {@link #get(Class)}, returning a null item when no row matches. */
+    <T> Uni<T> getOrNull(Class<T> asType);
 
     /**
      * Returns the first result returned

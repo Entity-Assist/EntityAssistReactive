@@ -357,10 +357,7 @@ public abstract class QueryBuilder<
      */
     @Override
     public Uni<Long> getCount() {
-        if (!selected) {
-            selectCount();
-            select();
-        }
+        select();
         if (onSelect()) {
             Mutiny.SelectionQuery<Long> query = getQueryCount();
             applyCache(query);
@@ -372,6 +369,20 @@ public abstract class QueryBuilder<
                 .failure(new NoResultException("No results found for the given criteria - onSelect() returned false"));
     }
 
+    @Override
+    public Uni<Boolean> exists() {
+        select();
+        if (!onSelect()) {
+            return Uni.createFrom().failure(new NoResultException("Existence check rejected by onSelect()"));
+        }
+        var criteria = ((JpaCriteriaQuery<?>) getCriteriaQuery()).createExistsQuery();
+        Mutiny.SelectionQuery<Boolean> query = createSelectionQuery(criteria);
+        applyCache(query);
+        applyReadOnly(query);
+        onSelectExecution(query);
+        return query.getSingleResult();
+    }
+
     /**
      * Returns the generated query, always created new
      *
@@ -380,12 +391,8 @@ public abstract class QueryBuilder<
      */
     @Override
     public <T> Mutiny.SelectionQuery<T> getQuery() {
-        if (!selected) {
-            select();
-        }
-        if (isStateless()) {
-            return getEntityManagerStateless().createQuery(getCriteriaQuery());
-        } else return getEntityManager().createQuery(getCriteriaQuery());
+        select();
+        return createSelectionQuery(getCriteriaQuery());
     }
 
     /**
@@ -396,13 +403,15 @@ public abstract class QueryBuilder<
      */
     @Override
     public <T> Mutiny.SelectionQuery<T> getQueryCount() {
-        if (!selected) {
-            selectCount();
-            select();
-        }
-        if (isStateless()) {
-            return getEntityManagerStateless().createQuery(getCriteriaQuery());
-        } else return getEntityManager().createQuery(getCriteriaQuery());
+        select();
+        var criteria = ((JpaCriteriaQuery<?>) getCriteriaQuery()).createCountQuery();
+        return (Mutiny.SelectionQuery<T>) createSelectionQuery(criteria);
+    }
+
+    private <T> Mutiny.SelectionQuery<T> createSelectionQuery(CriteriaQuery<T> criteria) {
+        return isStateless()
+                ? getEntityManagerStateless().createQuery(criteria)
+                : getEntityManager().createQuery(criteria);
     }
 
     /**
@@ -477,12 +486,13 @@ public abstract class QueryBuilder<
         Predicate[] preds = new Predicate[allWheres.size()];
         preds = allWheres.toArray(preds);
         getCriteriaQuery().where(preds);
-        for (Expression<?> p : getGroupBys()) {
-            cq.groupBy(p);
+        if (!getGroupBys().isEmpty()) {
+            cq.groupBy(List.copyOf(getGroupBys()));
         }
-
-        for (Expression<?> expression : getHavingExpressions()) {
-            cq.having((Expression<Boolean>) expression);
+        if (!getHavingExpressions().isEmpty()) {
+            cq.having(getHavingExpressions().stream()
+                    .map(expression -> (Expression<Boolean>) expression)
+                    .toList());
         }
 
         if (!getOrderBys().isEmpty()) {
@@ -642,6 +652,20 @@ public abstract class QueryBuilder<
     @SuppressWarnings({"unused"})
     @NotNull
     public <T> Uni<T> get(@NotNull Class<T> asType) {
+        return singleResult(false);
+    }
+
+    @Override
+    public Uni<E> getOrNull() {
+        return getOrNull(getEntityClass());
+    }
+
+    @Override
+    public <T> Uni<T> getOrNull(Class<T> asType) {
+        return singleResult(true);
+    }
+
+    private <T> Uni<T> singleResult(boolean nullable) {
         if (!selected) {
             select();
         }
@@ -658,8 +682,8 @@ public abstract class QueryBuilder<
             applyCache(query);
             applyReadOnly(query);
             onSelectExecution(query);
-            Uni<T> j;
-            return query.getSingleResult()
+            Uni<T> result = nullable ? query.getSingleResultOrNull() : query.getSingleResult();
+            return result
                     .onFailure(NonUniqueResultException.class)
                     .invoke(a -> log.fatal(
                             "getSingle instead of getAll, or filters not correct getSingleResult - "

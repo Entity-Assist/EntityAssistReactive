@@ -1,6 +1,7 @@
 package com.entityassist;
 
 import com.entityassist.querybuilder.builders.QueryBuilderRoot;
+import jakarta.persistence.metamodel.SingularAttribute;
 import org.hibernate.reactive.mutiny.Mutiny;
 
 import java.io.Serializable;
@@ -14,6 +15,20 @@ import java.util.function.Consumer;
 public final class EA {
     private EA() {
         // utility class
+    }
+
+    /**
+     * Builds a scalar projection for a mapped entity on the caller's stateless session.
+     * The caller chooses the result operation, including how to handle an absent row.
+     */
+    public static <E, I, V> Mutiny.SelectionQuery<V> selectById(
+            Mutiny.StatelessSession session, Class<E> entityType, SingularAttribute<? super E, I> idAttribute,
+            I id, SingularAttribute<? super E, V> column) {
+        var cb = session.getFactory().getCriteriaBuilder();
+        var criteria = cb.createQuery(column.getJavaType());
+        var root = criteria.from(entityType);
+        criteria.select(root.get(column)).where(cb.equal(root.get(idAttribute), id));
+        return session.createQuery(criteria);
     }
 
     /**

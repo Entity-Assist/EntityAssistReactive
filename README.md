@@ -310,7 +310,22 @@ sessionFactory.withSession(session -> {
 });
 ```
 
-### Count
+### Optional single-row lookups
+
+Use `getOrNull()` for a find-or-create branch and `getOrNull(String.class)` for an optional scalar projection.
+Both use the same filters, pagination, read-only settings and execution hooks as `get()`.
+An empty result emits a null item. Query failures propagate to the caller.
+Use `find(ids)` for a bound ID collection, including an empty collection.
+
+For a plain mapped JPA entity, `EA.selectById(session, Row.class, Row_.id, id, Row_.value)` builds a typed
+single-column selection on the supplied stateless session. Execute it with `getSingleResultOrNull()` for an optional value.
+
+### Existence and count
+
+Use `exists()` for a yes/no check. It returns a `Uni<Boolean>` and checks the filtered rows before pagination.
+Hibernate generates a scalar `EXISTS` query, so the database can stop at the first match.
+Use `getCount()` when the caller needs the total. For a grouped query this returns the number of result groups.
+The builder can still execute its original projection after either terminal.
 
 ```java
 sessionFactory.withSession(session -> {

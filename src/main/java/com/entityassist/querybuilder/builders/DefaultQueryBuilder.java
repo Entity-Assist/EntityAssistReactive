@@ -211,8 +211,6 @@ public abstract class DefaultQueryBuilder<
     @Override
     @SuppressWarnings("unchecked")
     public J find(Collection<I> id) {
-        List<I> idList = new ArrayList(Arrays.asList(id));
-
         Field found = null;
         Field[] allFields = id.getClass().getFields();
         for (Field allField : allFields) {
@@ -233,9 +231,9 @@ public abstract class DefaultQueryBuilder<
         }
 
         if (idField.isPresent()) {
-            where((Attribute<Object, Object>) getAttribute(idField.get().getName()), Operand.InList, idList);
+            where((Attribute<Object, Object>) getAttribute(idField.get().getName()), Operand.InList, id);
         } else {
-            where((Attribute<Object, Object>) getAttribute("id"), Operand.InList, idList);
+            where((Attribute<Object, Object>) getAttribute("id"), Operand.InList, id);
         }
         return (J) this;
     }
@@ -1186,7 +1184,7 @@ public abstract class DefaultQueryBuilder<
     @Override
     @NotNull
     public J selectCount(Attribute attribute) {
-        return selectColumn(attribute, null);
+        return selectCount(attribute, null);
     }
 
     /**
