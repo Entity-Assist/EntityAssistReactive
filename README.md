@@ -12,12 +12,12 @@
 ![Maven 4](https://img.shields.io/badge/Maven-4-green)
 
 <!-- Tech icons row -->
-![Hibernate Reactive](https://img.shields.io/badge/Hibernate-Reactive_7-59666C?logo=hibernate)
+![Hibernate Reactive](https://img.shields.io/badge/Hibernate-Reactive_5.1-59666C?logo=hibernate)
 ![Mutiny](https://img.shields.io/badge/Mutiny-1.x-0A7)
 ![Guiced](https://img.shields.io/badge/GuicedEE-Persistence-0A7)
 
 CRTP-first, reactive persistence toolkit for [Guiced](https://github.com/GuicedEE) services.
-Provides a fluent entity and query-builder DSL on top of **Vert.x 5**, **Hibernate Reactive 7**, and **Mutiny**, with PostgreSQL as the default driver via Vert.x reactive SQL clients.
+Provides a fluent entity and query-builder DSL on top of **Vert.x 5**, **Hibernate Reactive 5.1**, and **Mutiny**, with PostgreSQL as the default driver via Vert.x reactive SQL clients.
 Domain entities and repositories become expressive, type-safe, and truly non-blocking.
 
 Built on [Hibernate Reactive](https://hibernate.org/reactive/) · [Vert.x SQL Client](https://vertx.io/docs/vertx-sql-client/java/) · [Google Guice](https://github.com/google/guice) · [Mutiny](https://smallrye.io/smallrye-mutiny/) · JPMS module `com.entityassist` · Java 25+

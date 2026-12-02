@@ -46,6 +46,24 @@ public class EntityAssistReactiveTest {
     }
 
     @Test
+    void readOnlyProjectionSkipsAutoFlushForPendingChanges() {
+        var entity = new EntityClass().setId("flush-mode").setName("stored");
+        sessionFactory.withTransaction((session, tx) -> session.persist(entity)
+                .chain(session::flush)
+                .invoke(() -> entity.setName("pending"))
+                .chain(() -> projectedName(session, entity.getId(), true))
+                .invoke(name -> assertEquals("stored", name))
+                .chain(() -> projectedName(session, entity.getId(), false))
+                .invoke(name -> assertEquals("pending", name)))
+                .await().atMost(java.time.Duration.ofSeconds(30));
+    }
+
+    private Uni<String> projectedName(Mutiny.Session session, String id, boolean readOnly) {
+        var query = new EntityClass().builder(session).where("id", Operand.Equals, id);
+        return query.selectColumn(query.getAttribute("name")).setReadOnly(readOnly).get(String.class);
+    }
+
+    @Test
     public void testEntityClassPersistence() {
         // Create a new entity
         EntityClass entity =

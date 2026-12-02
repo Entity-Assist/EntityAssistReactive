@@ -17,7 +17,7 @@ import jakarta.persistence.metamodel.PluralAttribute;
 import jakarta.persistence.metamodel.SingularAttribute;
 import jakarta.validation.constraints.NotNull;
 import lombok.extern.log4j.Log4j2;
-import org.hibernate.FlushMode;
+import jakarta.persistence.QueryFlushMode;
 import org.hibernate.NonUniqueResultException;
 import org.hibernate.query.criteria.HibernateCriteriaBuilder;
 import org.hibernate.query.criteria.JpaCriteriaQuery;
@@ -455,7 +455,7 @@ public abstract class QueryBuilder<
      * Applies read-only tuning to the query when {@link #isReadOnly()} is enabled.
      * <p>
      * Read-only queries skip Hibernate's dirty-state snapshot retention and the pre-query
-     * auto-flush ({@link FlushMode#MANUAL}), reducing CPU and GC for read-heavy paths such as
+     * auto-flush ({@link QueryFlushMode#NO_FLUSH}), reducing CPU and GC for read-heavy paths such as
      * GraphQL data fetchers. Opt-in and additive — does nothing unless {@code setReadOnly(true)}
      * was called on the builder.
      *
@@ -464,7 +464,7 @@ public abstract class QueryBuilder<
     private void applyReadOnly(Mutiny.SelectionQuery<?> query) {
         if (isReadOnly()) {
             query.setReadOnly(true);
-            query.setFlushMode(FlushMode.MANUAL);
+            query.setFlushMode(QueryFlushMode.NO_FLUSH);
         }
     }
 
