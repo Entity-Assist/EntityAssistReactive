@@ -1,0 +1,16 @@
+{
+  "reflection": [
+    {
+      "type": "com.entityassist.converters.LocalDateAttributeConverter",
+      "methods": [{"name": "<init>", "parameterTypes": []}]
+    },
+    {
+      "type": "com.entityassist.converters.LocalDateTimeAttributeConverter",
+      "methods": [{"name": "<init>", "parameterTypes": []}]
+    },
+    {
+      "type": "com.entityassist.converters.LocalDateTimestampAttributeConverter",
+      "methods": [{"name": "<init>", "parameterTypes": []}]
+    }
+  ]
+}
