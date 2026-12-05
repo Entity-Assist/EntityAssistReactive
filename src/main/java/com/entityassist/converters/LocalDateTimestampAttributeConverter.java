@@ -4,7 +4,6 @@ import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
 import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 
 /**
  * JPA converter mapping {@link LocalDate} to SQL {@link Timestamp}.
@@ -20,7 +19,7 @@ public class LocalDateTimestampAttributeConverter implements AttributeConverter<
 
     @Override
     public Timestamp convertToDatabaseColumn(LocalDate attribute) {
-        return (attribute == null ? null : Timestamp.valueOf(attribute.format(DateTimeFormatter.ISO_DATE_TIME)));
+        return attribute == null ? null : Timestamp.valueOf(attribute.atStartOfDay());
     }
 
     @Override

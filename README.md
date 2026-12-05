@@ -633,6 +633,8 @@ module entity.assist.test {
 | `LocalDateTimeAttributeConverter` | `LocalDateTime` ↔ `java.sql.Timestamp` |
 | `LocalDateTimestampAttributeConverter` | `LocalDate` ↔ `java.sql.Timestamp` |
 
+`LocalDateTimestampAttributeConverter` writes a date at local midnight and reads the date portion of a timestamp. It preserves null in both directions.
+
 The EntityAssist jar registers the public no-argument constructor of each converter for native images. Hibernate can load converters named in a persistence unit when it builds the session factory.
 
 ### Exceptions
