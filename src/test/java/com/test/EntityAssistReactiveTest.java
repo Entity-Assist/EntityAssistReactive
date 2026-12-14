@@ -29,6 +29,7 @@ public class EntityAssistReactiveTest {
     @BeforeAll
     public void setup() {
         // Initialize the Guice context
+        IGuiceContext.registerModule(EntityAssistReactiveTest.class);
         IGuiceContext.instance();
         log.info("Attempting to get PersistService from Guice");
         JtaPersistService ps = (JtaPersistService)

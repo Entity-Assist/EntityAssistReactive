@@ -32,6 +32,7 @@ class EAStaticInitializerTest {
 
     @BeforeAll
     static void initContext() {
+        IGuiceContext.registerModule(EAStaticInitializerTest.class);
         IGuiceContext.instance();
     }
 

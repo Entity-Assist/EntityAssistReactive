@@ -668,3 +668,9 @@ Issues and pull requests are welcome.
 ## 📄 License
 
 [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+
+### Test bootstrap
+
+Both Guice test fixtures register their named JPMS module before requesting
+the context, so either fixture can run first. Run Maven 4.0.0-rc-7 or newer
+with JDK 25 and Docker using `mvn verify`. Local verification passed all 14 tests.
