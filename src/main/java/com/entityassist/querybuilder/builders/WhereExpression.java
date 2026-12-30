@@ -107,7 +107,9 @@ final class WhereExpression<X, Y> implements IFilterExpression {
         Object value = whereExpression.getExpressionValue();
         switch (whereExpression.getOperand()) {
             case Equals: {
-                return Optional.of(getCriteriaBuilder().equal(expressionAttribute, value));
+                return Optional.of(value instanceof Expression<?> parameter
+                        ? getCriteriaBuilder().equal(expressionAttribute, parameter)
+                        : getCriteriaBuilder().equal(expressionAttribute, value));
             }
 
             case NotEquals: {
@@ -164,6 +166,18 @@ final class WhereExpression<X, Y> implements IFilterExpression {
     @SuppressWarnings("unchecked")
     @NotNull
     private <T extends Comparable<T>> Optional<Predicate> processWhereCompare(WhereExpression whereExpression) {
+        if (whereExpression.getExpressionValue() instanceof Expression<?> expression) {
+            var left = (Expression<T>) expressionAttribute;
+            var right = (Expression<T>) expression;
+            var cb = getCriteriaBuilder();
+            return switch (whereExpression.getOperand()) {
+                case LessThan -> Optional.of(cb.lessThan(left, right));
+                case LessThanEqualTo -> Optional.of(cb.lessThanOrEqualTo(left, right));
+                case GreaterThan -> Optional.of(cb.greaterThan(left, right));
+                case GreaterThanEqualTo -> Optional.of(cb.greaterThanOrEqualTo(left, right));
+                default -> Optional.empty();
+            };
+        }
         T value = (T) whereExpression.getExpressionValue();
         switch (whereExpression.getOperand()) {
             case LessThan: {
@@ -285,11 +299,11 @@ final class WhereExpression<X, Y> implements IFilterExpression {
         return this;
     }
 
-    static Path<?> buildPath(From<?, ?> root, String attributePath) {
+    static Path<?> buildPath(Path<?> root, String attributePath) {
         return buildPath(root, splitAttributePath(attributePath));
     }
 
-    private static Path<?> buildPath(From<?, ?> root, String[] segments) {
+    private static Path<?> buildPath(Path<?> root, String[] segments) {
         if (segments == null || segments.length == 0) {
             throw new EntityAssistException("Attribute path must not be empty");
         }

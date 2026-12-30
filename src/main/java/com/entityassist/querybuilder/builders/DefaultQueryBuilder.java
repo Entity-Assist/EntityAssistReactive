@@ -14,6 +14,7 @@ import jakarta.persistence.metamodel.Attribute;
 import jakarta.persistence.metamodel.PluralAttribute;
 import jakarta.persistence.metamodel.SingularAttribute;
 import jakarta.validation.constraints.NotNull;
+import org.hibernate.reactive.mutiny.Mutiny;
 
 import java.io.Serializable;
 import java.lang.reflect.Field;
@@ -102,6 +103,28 @@ public abstract class DefaultQueryBuilder<
      * Returns the root object of this entity
      */
     private From<?, ?> root;
+    private com.entityassist.querybuilder.Projection<?> projection;
+    private From<?, ?> projectionRoot;
+
+    protected final boolean isProjectionScoped() {
+        return projection != null;
+    }
+
+    protected final com.entityassist.querybuilder.Projection<?> projectionOwner() {
+        if (projection == null || getRoot() != projectionRoot) {
+            throw new IllegalStateException("Configure a fresh builder in the owning projection before adding filters");
+        }
+        return projection;
+    }
+
+    protected final void attachProjection(com.entityassist.querybuilder.Projection<?> owner, From<?, ?> row) {
+        if (projection != null) throw new IllegalStateException("Builder already scoped");
+        projection = owner;
+        projectionRoot = row;
+        setCriteriaBuilder(owner.cb());
+        setCriteriaQuery(owner.query());
+        setRoot(row);
+    }
 
     /**
      * Constructs a new query builder core with typed classes instantiated
@@ -121,6 +144,58 @@ public abstract class DefaultQueryBuilder<
     }
 
     /**
+     * Bind a fresh entity builder to the supplied projection scope without starting a selection.
+     * Only contribute row predicates here. The owning projection handles execution and bindings.
+     */
+    protected final void initializeProjection(com.entityassist.querybuilder.Projection<?> projection,
+            AbstractQuery<?> scope, Class<E> entityType) {
+        if (getRoot() != null || !getFilters().isEmpty()) throw new IllegalStateException("Expected a fresh builder");
+        setEntityClass(entityType);
+        requireScope(projection, scope);
+        attachProjection(projection, scope.from(entityType));
+    }
+
+    protected final void requireScope(com.entityassist.querybuilder.Projection<?> owner, AbstractQuery<?> scope) {
+        while (scope instanceof jakarta.persistence.criteria.Subquery<?> subquery) scope = subquery.getParent();
+        if (scope != owner.query()) throw new IllegalArgumentException("Scope belongs to a different statement");
+    }
+
+    /** Snapshot just the explicit WHERE filters, without running select hooks, pagination or a query. */
+    public final Predicate filterPredicate() {
+        var terms = java.util.List.copyOf(getFilters());
+        if (terms.isEmpty()) throw new IllegalStateException("No row filters");
+        return terms.size() == 1 ? terms.getFirst() : getCriteriaBuilder().and(terms);
+    }
+
+    /**
+     * Initializes a fresh select builder from a subclass constructor without creating an entity.
+     *
+     * @param session caller-owned stateful or stateless session
+     * @param entityType mapped root type
+     */
+    protected final void initializeSession(Mutiny.QueryProducer session, Class<E> entityType) {
+        var factory = switch (Objects.requireNonNull(session, "session")) {
+            case Mutiny.StatelessSession stateless -> {
+                setStatelessSession(stateless);
+                setStateless(true);
+                yield stateless.getFactory();
+            }
+            case Mutiny.Session stateful -> {
+                setSession(stateful);
+                setStateless(false);
+                yield stateful.getFactory();
+            }
+            default -> throw new IllegalArgumentException("Expected a Hibernate Reactive session");
+        };
+        var cb = factory.getCriteriaBuilder();
+        var query = cb.createQuery();
+        setEntityClass(Objects.requireNonNull(entityType, "entityType"));
+        setCriteriaBuilder(cb);
+        setCriteriaQuery(query);
+        setRoot(query.from(entityType));
+    }
+
+    /**
      * Selects the minimum count distinct of the root object (select distinct count(*))
      *
      * @return This
@@ -129,7 +204,7 @@ public abstract class DefaultQueryBuilder<
     @SuppressWarnings("unchecked")
     @NotNull
     public J selectCountDistinct() {
-        getSelections().add(getCriteriaBuilder().countDistinct(getRoot()));
+        addAggregate(SelectAggregrate.CountDistinct, getRoot(), getCriteriaBuilder().countDistinct(getRoot()));
         return (J) this;
     }
 
@@ -257,7 +332,7 @@ public abstract class DefaultQueryBuilder<
     @SuppressWarnings("unchecked")
     @NotNull
     public J selectCount() {
-        getSelections().add(getCriteriaBuilder().count(getRoot()));
+        addAggregate(SelectAggregrate.Count, getRoot(), getCriteriaBuilder().count(getRoot()));
         return (J) this;
     }
 
@@ -431,7 +506,7 @@ public abstract class DefaultQueryBuilder<
      * @param <X>             The attribute type
      * @param <Y>             The column type
      */
-    private <X, Y> void doWhere(WhereExpression<X, Y> whereExpression) {
+    private <X, Y> Optional<Predicate> doWhere(WhereExpression<X, Y> whereExpression) {
         Optional<Predicate> predicate = whereExpression.toPredicate(getCriteriaBuilder());
         if (predicate.isPresent()) {
             getFilters().add(predicate.get());
@@ -439,6 +514,17 @@ public abstract class DefaultQueryBuilder<
             Logger.getLogger(getClass().getName())
                     .warning("Where Filter could not be added, predicate could not be built.");
         }
+        return predicate;
+    }
+
+    protected void addAggregate(SelectAggregrate operation, Expression<?> argument, Expression<?> result) {
+        getSelections().add(result);
+    }
+
+    protected void trackComparison(Predicate predicate, String path, Operand operator, Object value) {}
+
+    protected final Path<?> planPath(From<?, ?> root, String path) {
+        return WhereExpression.buildPath(root, path);
     }
 
     @SuppressWarnings("unchecked")
@@ -447,8 +533,15 @@ public abstract class DefaultQueryBuilder<
         WhereExpression<X, Y> whereExpression =
                 new WhereExpression<>(attributePath, attributeExpression, operator, value);
         whereExpressions.add(whereExpression);
-        doWhere(whereExpression);
+        doWhere(whereExpression).ifPresent(p -> trackComparison(p, attributePath, operator, value));
         return (J) this;
+    }
+
+    /** Add an equality predicate whose value must be bound on each execution. */
+    public J whereParameter(String attributePath, String parameterName) {
+        var path = WhereExpression.buildPath(getRoot(), attributePath);
+        var parameter = getCriteriaBuilder().parameter(path.getJavaType(), parameterName);
+        return where(attributePath, Operand.Equals, parameter);
     }
 
     @Override
@@ -1412,7 +1505,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().avg(selectColumn));
+        addAggregate(SelectAggregrate.Avg, selectColumn, getCriteriaBuilder().avg(selectColumn));
         return true;
     }
 
@@ -1427,7 +1520,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().count(selectColumn));
+        addAggregate(SelectAggregrate.Count, selectColumn, getCriteriaBuilder().count(selectColumn));
 
         return true;
     }
@@ -1443,7 +1536,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().countDistinct(selectColumn));
+        addAggregate(SelectAggregrate.CountDistinct, selectColumn, getCriteriaBuilder().countDistinct(selectColumn));
         return true;
     }
 
@@ -1453,7 +1546,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().max(selectColumn));
+        addAggregate(SelectAggregrate.Max, selectColumn, getCriteriaBuilder().max(selectColumn));
         return true;
     }
 
@@ -1463,7 +1556,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().min(selectColumn));
+        addAggregate(SelectAggregrate.Min, selectColumn, getCriteriaBuilder().min(selectColumn));
         return true;
     }
 
@@ -1473,7 +1566,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().sum(selectColumn));
+        addAggregate(SelectAggregrate.Sum, selectColumn, getCriteriaBuilder().sum(selectColumn));
         return true;
     }
 
@@ -1483,7 +1576,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().sumAsDouble(selectColumn));
+        addAggregate(SelectAggregrate.SumDouble, selectColumn, getCriteriaBuilder().sumAsDouble(selectColumn));
         return true;
     }
 
@@ -1493,7 +1586,7 @@ public abstract class DefaultQueryBuilder<
         if (!Strings.isNullOrEmpty(selectExpression.getAlias())) {
             selectColumn.alias(selectExpression.getAlias());
         }
-        getSelections().add(getCriteriaBuilder().sumAsLong(selectColumn));
+        addAggregate(SelectAggregrate.SumLong, selectColumn, getCriteriaBuilder().sumAsLong(selectColumn));
         return true;
     }
 

@@ -1,6 +1,10 @@
 package com.entityassist.services.querybuilders;
 
 import com.entityassist.services.entities.IBaseEntity;
+import com.entityassist.querybuilder.Projection;
+import jakarta.persistence.criteria.AbstractQuery;
+import jakarta.persistence.criteria.From;
+import jakarta.persistence.criteria.Predicate;
 import io.smallrye.mutiny.Uni;
 import org.hibernate.reactive.mutiny.Mutiny;
 
@@ -18,6 +22,16 @@ import java.util.List;
 @SuppressWarnings({"unused", "UnusedReturnValue"})
 public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>, E extends IBaseEntity<E, J, I>, I extends Serializable>
         extends IDefaultQueryBuilder<J, E, I> {
+    /** Scope a fresh entity builder before configuring filters, joins or permissions. */
+    J inProjection(Projection<?> projection, AbstractQuery<?> scope);
+
+    /** Use an existing mapped root or join without creating another FROM entry. */
+    J onRow(Projection<?> projection, From<?, ?> row);
+
+    /** Finalize this scoped builder once, including hooks and statement restrictions. */
+    Predicate asPredicate();
+
+
     /**
      * Trigger if select should happen
      *
@@ -44,6 +58,14 @@ public interface IQueryBuilder<J extends IQueryBuilder<J, E, I>, E extends IBase
      * @return a single boolean without loading matching entities
      */
     Uni<Boolean> exists();
+
+    /**
+     * Tests whether exactly one row matches before pagination. Unlike exists(), duplicates fail.
+     * @return true only when the filtered count is one
+     */
+    default Uni<Boolean> existsExactlyOnce() {
+        return getCount().map(count -> Long.valueOf(1L).equals(count));
+    }
 
     /**
      * Returns the generated query, always created new

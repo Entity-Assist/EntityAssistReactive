@@ -1,5 +1,7 @@
 package com.test;
 
+import org.hibernate.reactive.mutiny.Mutiny;
+
 import com.entityassist.BaseEntity;
 import com.entityassist.querybuilder.QueryBuilder;
 import com.guicedee.client.IGuiceContext;
@@ -29,6 +31,14 @@ public class EntityClass extends BaseEntity<EntityClass, EntityClass.EntityClass
     @Setter
     private String name;
 
+    @Column(name = "valid_from")
+    private java.time.OffsetDateTime validFrom;
+
+    EntityClass setValidFrom(java.time.OffsetDateTime validFrom) {
+        this.validFrom = validFrom;
+        return this;
+    }
+
     @Column(name = "description")
     @Getter
     @Setter
@@ -46,6 +56,15 @@ public class EntityClass extends BaseEntity<EntityClass, EntityClass.EntityClass
     }
 
     public static class EntityClassQueryBuilder extends QueryBuilder<EntityClassQueryBuilder, EntityClass, String> {
+        public EntityClassQueryBuilder(Mutiny.QueryProducer session) {
+            initializeSession(session, EntityClass.class);
+        }
+
+        public EntityClassQueryBuilder(com.entityassist.querybuilder.Projection<?> p,
+                jakarta.persistence.criteria.AbstractQuery<?> scope) {
+            initializeProjection(p, scope, EntityClass.class);
+        }
+
         public EntityClassQueryBuilder() {
             super();
         }

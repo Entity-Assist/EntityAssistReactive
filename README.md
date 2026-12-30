@@ -320,12 +320,349 @@ Use `find(ids)` for a bound ID collection, including an empty collection.
 For a plain mapped JPA entity, `EA.selectById(session, Row.class, Row_.id, id, Row_.value)` builds a typed
 single-column selection on the supplied stateless session. Execute it with `getSingleResultOrNull()` for an optional value.
 
+### Statement time
+
+For PostgreSQL current-time filters use the builder's `statementTime` expression.
+The database evaluates it at the start of each statement, including repeated executions
+inside one transaction. Use the mapped Java time type for the compared columns.
+
+```java
+var now = query.statementTime(OffsetDateTime.class);
+return query.where("validFrom", Operand.LessThanEqualTo, now)
+        .where("validUntil", Operand.GreaterThan, now)
+        .exists();
+```
+
+### Recursive membership on a related column
+
+Use `withRecursiveMembership(name, target, anchor, recursiveProducer)` when the
+recursive set contains values for a path such as `grant.securityTokenID.id`.
+The anchor selects one aliased column. The recursive producer joins the CTE
+through that alias and selects the next value of the same type. The builder
+uses `UNION DISTINCT` and applies `target IN (SELECT ... FROM ...)`. Project
+only the node ID so revisiting a node in a cycle produces a duplicate. Call
+`exists()` for a boolean result or select the desired columns on the outer query.
+
+### Automatic selection plan reuse
+
+Stateless `getAll()` calls reuse parameterized criteria for matching entity,
+scalar and multi-column selections. Supported predicates include string-path
+equality with UUID, String, Long, Integer or Boolean values, statement-time
+bounds and fixed restrictions registered by a builder subclass. Each execution
+binds its own values and applies pagination. No results are cached.
+
+Association joins, group keys, aggregate operations, projection order, aliases,
+sort direction and null precedence contribute to the cache key. Use the builder's
+`function` method to retain the function name, return type and ordered arguments.
+For example, a classification builder can group by a joined concept name while
+enforcing the caller's read permissions.
+
+```java
+var rows = new ClassificationQueryBuilder(session).inDateRange().canRead(system, credential);
+var concept = rows.getRoot().join("concept", JoinType.LEFT);
+var label = rows.function("lower", String.class, concept.get("name"));
+return rows.selectColumn(label).selectCount(rows.getRoot().get("id"))
+        .groupBy(label).orderBy(label, OrderByType.ASC)
+        .getAll(Object[].class);
+```
+
+Functions can nest over mapped paths and other recorded expressions. Use trusted
+function names. Opaque Criteria expressions, untracked literal arguments, custom
+ON clauses, nested builder executors, fetch joins, HAVING clauses and DTO
+constructors fall back to fresh criteria. Attribute sorts precede expression sorts.
+
+EntityAssist keeps up to 64 weak plan entries per thread and checks the session
+factory on every lookup. `wasPlanReused()` reports a hit on the last list call.
+Use `withoutPlanReuse()` on a fresh builder for a diagnostic comparison.
+
+Subclasses can use `restrictSelection` to add a mandatory predicate. Assign each
+fixed structure its own enum constant and use the supplied parameter prefix for
+every dynamic value. Build the predicate against the supplied query and root.
+Keep request data in the binding map. These restrictions belong to the whole
+selection and cannot be moved to another root or a bulk mutation.
+
+### Derived tables and window functions
+
+Use `Projection.select` for a stateless scalar query whose outer root is a
+derived table. Alias every column selected by the inner query. Apply filters
+on window results in the outer query.
+
+```java
+static void latest(Projection<UUID> p, Boolean descending) {
+    var cb = p.cb();
+    var query = p.query();
+    var ranked = p.from(query, rows -> {
+        var event = rows.from(Event.class);
+        var timestamp = event.get("occurred");
+        rows.multiselect(event.get("id").alias("eventKey"),
+                p.rowNumber(new Expression<?>[]{event.get("request")},
+                        descending ? cb.desc(timestamp) : cb.asc(timestamp),
+                        cb.desc(event.get("id"))).alias("positionInRequest"))
+                .where(cb.equal(event.get("tenant"), cb.parameter(UUID.class, "tenant")));
+    });
+    query.select(ranked.get("eventKey")).where(cb.equal(ranked.get("positionInRequest"), 1L));
+}
+
+// Inside the caller's stateless transaction
+var read = Projection.select(session, UUID.class, true, EventReader::latest);
+return read.setParameter("tenant", tenant).getResultList();
+```
+
+Use `maxWhere(value, predicate)` and `countWhere(value, predicate)` for
+filtered aggregates. Count a non-null key to count all matching rows.
+
+The builder automatically reuses a noncapturing definition at the same call
+site for the same result type and immutable structural argument on the same
+factory and thread. Include choices such as sort direction, optional predicates
+and parameter count in that argument. Bind all request data on every execution.
+Avoid reading mutable state in the definition. Capturing callbacks build fresh
+criteria. Plans share the bounded weak cache with ordinary selections and can
+be rebuilt after garbage collection. PostgreSQL planning remains independent.
+
+### Matching keys and counting before pagination
+
+`sameAttributes(other, "tenant", "key")` adds a conjunction of matching paths. Use `eitherDirection("source.id", "target.id", first, second)` for a symmetric edge. Both orientations stay grouped. A lookup ending in `exactlyOne()` counts the entire filtered join, including duplicates. Use `exactlyOneMatching` when even an ineligible duplicate must be counted. Use `exists()` for presence alone.
+
+Use `p.countOver(id)` and `p.countWhereOver(id, p.denied(readable))` to report total and denied rows before pagination. Supply a non-null key. False and SQL null both count as denied. Keep those rows in the query. A zero-row result has no window totals.
+
+### Fluent mutations
+
+Use `Mutation.on(session).insertFrom(target, source)` for cross-entity INSERT SELECT. Add `from(targetPath, sourcePath)`, `keep(...)` and `value(...)` then restrict the source with `byId` or `where`. The insert's `query()` owns additional source roots. Use explicit association ID paths. For generated IDs per source row use a database expression. Check the affected count.
+
+Use `insertIfAbsent(entity, values, match)` for a one-row INSERT SELECT WHERE NOT EXISTS. It rejects an empty match. Retain a unique constraint or an appropriate lock for concurrent writers. `update(entity).setExpression(attribute, expression)` accepts SQL expressions such as statement time. Use paths from that update's own target. Mapped INSERT SELECT projections can bypass numeric boolean converters, so verify the stored flags on the target database.
+
+Use `com.entityassist.querybuilder.builders.Mutation.on(session)` with the existing reactive session. Build a fresh statement for each operation. An update or delete requires a filter. Repeated `where`, `require` and `byId` calls accumulate. Keep subqueries and CTEs on the mutation's own `query()`. Use statement time for permission validity and a supplied transition timestamp for business data.
+
+```java
+var db = Mutation.on(session);
+return db.update("Document").set("status", "ARCHIVED").byId(id)
+        .where(row -> row.eq("owner.id", owner).eq("status", "OPEN"))
+        .expect(1, () -> new IllegalStateException("Document changed"));
+```
+
+Use `insert(entity, row)` or `insertRows(entity, rows)` for mapped columns. All rows need the same nonempty key set. Use explicit dotted association paths such as `owner.id` and typed null literals. A same-entity insert-select uses `copy(entity).keep(...).from(target, source).value(target, value).byId(previous)`. Specify each target once. Choose `execute()` to inspect counts, `expect(n, failure)` for exact cardinality or `requireRows(failure)` for a nonempty result. Propagate failures to roll back the caller's transaction. Never share a mutable statement or cache bound mutation values.
+
+### Entity builders inside projections
+
+Prefer the application's service factory and `entity.builder(session)` for standalone mapped queries. For a root in an existing statement, a concrete builder may expose a constructor taking `Projection<?> projection, AbstractQuery<?> scope` and call `initializeProjection(projection, scope, Entity.class)` on a fresh builder. Retain the normal no-argument constructor. Pass the exact parent query or subquery that owns the root. Build filters once per cached shape with expressions and parameters, never captured session or principal values.
+
+Finish each projection-scoped builder with `asPredicate()` once. It runs the selection hook, incorporates join predicates and materialises mandatory restrictions and CTEs on the owning statement. Only the projection executes. Reject vetoes, empty predicates and selection-only operations. A fresh service builder can call `inProjection(p, scope)` before adding conditions. For a mapped join use `onRow(p, join)` first and attach its predicate with `join.on(...)` when preserving a left join. Never move configured filters from another root. `filterPredicate()` is a raw snapshot and cannot implement permission composition.
+
+Use a noncapturing definition with named parameters for reusable plans. When a restriction carries request values, `Projection.select` binds them to the fresh execution under separate prefixes and skips caching that definition. Never supply actor values through a shape or a static field. Compile with deprecation warnings enabled and prefer list-based conjunctions and `select(cb.array(List.of(...)))` for object arrays where appropriate.
+
+### Window ordering
+
+Inside a projection, `p.order()` starts a fresh list of sort terms. Use
+`asc` and `desc` in precedence order. `latestFirst(time, id)` appends the
+timestamp and tie-breaker in descending order. It preserves database null
+ordering. The query still decides whether tied or malformed values are valid.
+
+```java
+var rank = p.order().latestFirst(p.instant(occurred), eventId)
+        .rowNumberBy(owner, request);
+inner.multiselect(request.alias("request"), rank.alias("positionInRequest"));
+```
+
+`rowNumberBy()` with no keys ranks the entire result. Pass the complete
+partition key when rows belong to different owners. Filter a window result
+outside its derived table. For an ordinary query, use
+`query.orderBy(p.order().asc(request).asc(position).orders())`.
+The builder accumulates terms. Both terminals take snapshots and require a
+nonempty ordering. Start a new builder for each query scope. Include dynamic
+ordering and partition choices in the immutable plan shape.
+
+### Fluent projection predicates
+
+Start with `p.where(row)` or `PredicateBuilder.on(cb, row)`. Conditions are
+combined with AND. Use `anyOf` for alternatives and `allOf` for a conjunction
+inside an alternative. Each group uses the same row. Use named parameters for
+request values and include every structural switch in the projection shape.
+
+```java
+var actor = p.cb().parameter(UUID.class, "actor");
+var visible = p.where(item)
+        .eq("enterprise.id", enterprise)
+        .anyOf(group -> group
+                .eq("owner.id", actor)
+                .allOf(shared -> shared.isTrue("published")
+                        .require(readable.contains(query, item.get("id")))))
+        .gt("expires", p.statementTime(Instant.class))
+        .build();
+query.where(visible);
+```
+
+Paths resolve from the supplied root or join. Use an explicit left join for
+optional associations that must preserve the parent row. `eq` and `ne` accept
+a path or expression on the left and a value or expression on the right.
+Use `isNull` and `isNotNull` for SQL null tests. Ordered comparisons use
+`lt`, `le`, `gt` or `ge`. Use `in` for a nonempty set of literals or expressions
+and `like` for a pattern expression. Use `require` to include permission sets,
+correlated subqueries or other Criteria predicates.
+
+```java
+var links = p.rows(query, DocumentLink.class)
+        .matching(link -> link.eq("document.id", document.get("id")));
+var exact = p.where(document)
+        .eq(links.count("id"), 1L)
+        .require(links.matching(link -> link.isTrue("enabled")).exists())
+        .build();
+```
+
+Create a fresh predicate group for each definition. Fluent methods mutate
+that group and `build()` produces a snapshot. Empty groups are rejected.
+The `ProjectionRows` lookup remains immutable when extended with `matching`.
+See `EntityAssistReactiveTest.fluentPredicatesGroupAndRebind`.
+
+### Projection checks and PostgreSQL text values
+
+- `links.exactlyOneMatching("id", (scope, link) -> ...)` counts a non-null key
+  across the base lookup and requires an eligible match. Add eligibility in the
+  callback so a duplicate with a revoked grant still counts.
+- `rows.exists()` uses SQL EXISTS. To use a bounded scalar subquery call
+  `rows.exists(ProjectionRows.Probe.SCALAR)`. Compare both plans with real
+  predicates. For a fresh, ungrouped Hibernate integer subquery,
+  `Probe.test(cb, lookup)` supplies the non-null selection and applies the
+  chosen test. It replaces the selection and can set a one-row limit.
+- `p.allTrue(condition)` tests PostgreSQL BOOL_AND. It ignores null inputs.
+  Use a two-valued condition or handle nulls explicitly when they must deny access.
+  `p.uniqueNonNull(row, value)` compares the row count with the distinct value
+  count. Supply a non-null row expression and test presence separately.
+- `p.instant(text)` converts timestamp text to a PostgreSQL instant.
+  `p.instantWhen(predicate, text)` casts only matching rows. Invalid timestamps
+  on matching rows still fail. Use `p.statementTime(Instant.class)` for the
+  effective-time boundary.
+- `p.where(row).eqParameter("name", String.class, "requestedName")` declares a
+  named equality parameter. Rebind on each execution.
+
+Use `UuidTextKeys` only for exact canonical UUIDs stored as text. Handle an empty
+list before selecting. A single key uses equality. Larger lists share one shape
+and one binding through PostgreSQL ANY. The query never casts stored data to UUID.
+
+```java
+var shape = UuidTextKeys.forSize(ids.size());
+var read = Projection.select(session, String.class, shape, (p, keys) -> {
+    var entry = p.query().from(Entry.class);
+    var text = entry.<String>get("externalId");
+    p.query().select(text).where(keys.contains(p, text, "ids"));
+});
+shape.bind(read, "ids", ids);
+return read.getResultList();
+```
+
+### Correlated lookups inside projections
+
+Use `p.rows(scope, Entity.class)` with an outer query or nested subquery.
+`where` returns a new lookup. Each terminal creates its own subquery. For example,
+a parent must have exactly one link and that link must be readable.
+
+```java
+var links = p.rows(query, DocumentLink.class)
+        .where(link -> cb.equal(link.get("document").get("id"), document.get("id")));
+var valid = cb.and(cb.equal(links.count("id"), 1L),
+        links.where((scope, link) -> readable.contains(scope, link.get("id"))).exists());
+```
+
+Count a non-null key for exact multiplicity. `notExists()` tests absence.
+Nested permission checks use the callback's scope. Build the lookup within the
+projection definition and bind the caller's values on each execution. Use
+`p.statementTime(Instant.class)` for PostgreSQL statement time and
+`p.parameters(UUID.class, "item", size)` for a fixed-size list of named parameters.
+Include the positive size in the shape, bind `item0` through `itemN-1` and
+handle the empty case before building the projection.
+
+### Statement-scoped permission sets
+
+Inside a `Projection.select` definition, register each permission CTE once.
+The callback builds the scoped policy and returns its key. EntityAssist aliases
+the projected columns and builds an `IN` subquery in the scope passed to
+`contains`. Duplicate matching grants cannot multiply result rows.
+
+```java
+var visible = p.permissions("visible_items", UUID.class, grants -> {
+    var grant = grants.from(ItemGrant.class);
+    grants.where(cb.equal(grant.get("tenant"), tenant),
+            cb.equal(grant.get("actor"), actor), cb.isTrue(grant.get("readAllowed")));
+    return grant.get("itemId");
+});
+var items = p.query().from(Item.class);
+p.query().select(items.get("id")).where(cb.equal(items.get("tenant"), tenant),
+        visible.contains(p.query(), items.get("id")));
+```
+
+For a policy shared by several categories, use the following form.
+
+```java
+PermissionCte.Grouped<UUID, String> allowed = p.permissionsBy("item_actions", UUID.class, grants -> {
+    var grant = grants.from(ItemAction.class);
+    grants.where(cb.equal(grant.get("tenant"), tenant), cb.equal(grant.get("actor"), actor));
+    return new PermissionCte.Entry<>(grant.get("itemId"), grant.get("action"));
+});
+var mayRead = allowed.contains(p.query(), items.get("id"), "read");
+```
+
+The examples assume tenant and actor are named parameters and item IDs identify
+items within a tenant. Include all applicable ownership, role, lifecycle and time
+checks in the definition. Use fixed category values and include variable structural
+choices in the shape. Keep the handle inside the defining statement. To use it in a
+nested query, pass that query as the scope. Plan reuse never stores permission rows.
+See `EntityAssistReactiveTest.permissionCtesRebindAndObserveRevocation`.
+
+### Hibernate Reactive execution plans
+
+The optional GuicedEE Hibernate Reactive adapter lets planned stateless
+`getAll()` selections and noncapturing `Projection.select` calls reuse the
+translated SQL plan. Install the matching GuicedEE services Hibernate Reactive
+wrapper before EntityAssist to use this optimization. Earlier providers,
+custom sessions and unsupported definitions use normal Criteria execution.
+Each call gets a new query and bindings. Do not put session state, request
+values or mutable state into an immutable definition.
+
+The Criteria tree is reused per event-loop thread. Hibernate's factory-local
+interpretation cache handles a separate execution plan identified by the
+original tree and query options. The adapter retains ORM guards for enabled
+filters, graphs and multi-valued bindings. Plan eviction or collection of the
+Criteria entry can trigger a new translation.
+
+Measure `getQueryPlanCacheHitCount()` on an isolated factory with statistics
+enabled. Use `setQueryPlanCacheable(false)` on a fresh selection for the
+execution-only baseline. `wasPlanReused()` measures the Criteria layer.
+Neither measurement shows PostgreSQL plan reuse. Test changing values and
+permissions before comparing warmed timings with statistics disabled.
+
+### Combining two checks
+
+For a fixed policy that requires exactly one row and excludes any row matching a
+second predicate, define a reusable check. Both probes use one statement snapshot.
+
+```java
+var check = Check.exactlyOneAndNone(
+        EntityClass.EntityClassQueryBuilder::new,
+        required -> required.whereParameter("name", "wanted"),
+        excluded -> excluded.whereParameter("id", "blocked"));
+return check.execute(session, query -> query
+        .setParameter("wanted", name)
+        .setParameter("blocked", blockedId));
+```
+
+The builder constructor takes a `Mutiny.QueryProducer` and calls
+`initializeSession(session, EntityClass.class)`. Pass either a `Mutiny.Session` or
+a `Mutiny.StatelessSession` to `execute`. Use fixed filter-only definitions
+with no request-dependent select hooks. Keep all caller values in named parameters,
+including tenant IDs. Bind every parameter on every execution. The check can reuse
+a weakly held Criteria tree on the same thread and CriteriaBuilder. It creates a
+new executable query each time and never stores results. The possible outcomes are
+`NOT_UNIQUE` (zero or multiple required rows), `EXCLUDED` and `MATCH`, in that order.
+The check projects the exclusion EXISTS expression from the required rows and limits
+the result to two Booleans. No row means missing, a second row proves duplication,
+and only a single row can yield MATCH or EXCLUDED. Check performance with your workload.
+
 ### Existence and count
 
-Use `exists()` for a yes/no check. It returns a `Uni<Boolean>` and checks the filtered rows before pagination.
-Hibernate generates a scalar `EXISTS` query, so the database can stop at the first match.
+Use `exists()` for any match. Hibernate generates a scalar `EXISTS` query, so the database can stop at the first match.
+Use `existsExactlyOnce()` when duplicates must fail, for example when checking a unique read grant.
+It compares `getCount()` with one. Both checks return a `Uni<Boolean>` before pagination.
 Use `getCount()` when the caller needs the total. For a grouped query this returns the number of result groups.
-The builder can still execute its original projection after either terminal.
+The builder can still execute its original projection after these checks.
 
 ```java
 sessionFactory.withSession(session -> {
@@ -673,4 +1010,4 @@ Issues and pull requests are welcome.
 
 Both Guice test fixtures register their named JPMS module before requesting
 the context, so either fixture can run first. Run Maven 4.0.0-rc-7 or newer
-with JDK 25 and Docker using `mvn verify`. Local verification passed all 14 tests.
+with JDK 25 and Docker using `mvn verify`. Local verification on 30 December 2026 freshly recompiled and packaged the module with JDK 25 and passed all 31 tests (25 reactive PostgreSQL tests, 3 initialization checks and 3 converter checks, no skips or failures). Reproduce offline with `mvn -o -nsu -Dfmt.skip=true -DlastModGranularityMs=-2147483647 package` using the existing dependencies and disposable PostgreSQL Testcontainers fixture. This does not publish artifacts.

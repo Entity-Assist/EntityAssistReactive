@@ -32,6 +32,41 @@ public interface IDefaultQueryBuilder<
                 J extends IDefaultQueryBuilder<J, E, I>, E extends IDefaultEntity<E, J, I>, I extends Serializable>
         extends IQueryBuilderRoot<J, E, I> {
     /**
+     * PostgreSQL time at the start of the executing statement. Each execution gets a fresh
+     * value, even when the criteria were built earlier or the transaction spans multiple statements.
+     *
+     * @param type mapped temporal type of the compared column
+     * @param <T> Java temporal type
+     * @return a database expression, independent of the application clock
+     */
+    default <T extends java.time.temporal.Temporal> Expression<T> statementTime(Class<T> type) {
+        return getCriteriaBuilder().function("statement_timestamp", type);
+    }
+
+    /** SQL function with explicit result type and ordered argument expressions. */
+    default <T> Expression<T> function(String name, Class<T> type, Expression<?>... arguments) {
+        return getCriteriaBuilder().function(name, type, arguments);
+    }
+
+    /** Group by a path, including joined paths, or a computed expression. */
+    @SuppressWarnings("unchecked")
+    default J groupBy(Expression<?> expression) {
+        getGroupBys().add(expression);
+        return (J) this;
+    }
+
+    /** Append an expression sort. Attribute sorts precede expression sorts. */
+    @SuppressWarnings("unchecked")
+    default J orderBy(Expression<?> expression, OrderByType direction) {
+        var cb = getCriteriaBuilder();
+        var query = getCriteriaQuery();
+        var orders = new java.util.ArrayList<jakarta.persistence.criteria.Order>(query.getOrderList());
+        orders.add(direction == OrderByType.DESC ? cb.desc(expression) : cb.asc(expression));
+        query.orderBy(orders);
+        return (J) this;
+    }
+
+    /**
      * Selects the minimum count distinct of the root object (select distinct count(*))
      *
      * @return This

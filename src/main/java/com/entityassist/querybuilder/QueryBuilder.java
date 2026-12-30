@@ -2,6 +2,8 @@ package com.entityassist.querybuilder;
 
 import com.entityassist.BaseEntity;
 import com.entityassist.enumerations.OrderByType;
+import com.entityassist.enumerations.Operand;
+import com.entityassist.enumerations.SelectAggregrate;
 import com.entityassist.querybuilder.builders.CteExpression;
 import com.entityassist.querybuilder.builders.DefaultQueryBuilder;
 import com.entityassist.querybuilder.builders.JoinExpression;
@@ -30,6 +32,9 @@ import java.io.Serializable;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.IdentityHashMap;
 import java.util.function.Function;
 
 import static com.entityassist.querybuilder.builders.IFilterExpression.isPluralOrMapAttribute;
@@ -57,6 +62,275 @@ public abstract class QueryBuilder<
      * If the first result must be returned from a list
      */
     private boolean returnFirst;
+
+
+    private record Comparison(String path, Operand operator, Class<?> type, boolean clock) {}
+    private record Input(Comparison shape, Object value) {}
+    private record Restriction(Enum<?> shape, Map<String, ?> values, PlanPredicate predicate) {}
+
+    @FunctionalInterface
+    protected interface PlanPredicate {
+        Predicate build(JpaCriteriaQuery<?> query, From<?, ?> root, String prefix);
+    }
+
+    private List<Restriction> restrictions;
+    private Predicate restrictionGuard;
+    private IdentityHashMap<Predicate, Input> comparisons;
+    private Expression<?> clock;
+    private boolean reuse = true;
+    private boolean reused;
+
+    /** Whether the most recent getAll call found an existing criteria definition. */
+    public boolean wasPlanReused() {
+        return reused;
+    }
+
+    private static final ClassValue<Boolean> STANDARD_SELECTION = new ClassValue<>() {
+        @Override protected Boolean computeValue(Class<?> type) {
+            try {
+                return type.getMethod("getQuery").getDeclaringClass() == QueryBuilder.class
+                        && type.getMethod("onSelect").getDeclaringClass() == QueryBuilder.class;
+            } catch (NoSuchMethodException ignored) {
+                return false;
+            }
+        }
+    };
+
+    @Override
+    public final J inProjection(Projection<?> owner, AbstractQuery<?> scope) {
+        requireFreshBuilder();
+        requireScope(owner, scope);
+        attachProjection(owner, scope.from(getEntityClass()));
+        return (J) this;
+    }
+
+    @Override
+    public final J onRow(Projection<?> owner, From<?, ?> row) {
+        requireFreshBuilder();
+        if (row.getJavaType() != getEntityClass()) throw new IllegalArgumentException("Wrong mapped row type");
+        attachProjection(owner, row);
+        return (J) this;
+    }
+
+    private boolean composed;
+
+    private void requireFreshBuilder() {
+        requireFilterOnly();
+        if (isProjectionScoped() || !getFilters().isEmpty() || restrictions != null || !getJoins().isEmpty()
+                || !getWhereExpressions().isEmpty() || (getRoot() != null && !getRoot().getJoins().isEmpty())) {
+            throw new IllegalStateException("Attach the builder before configuring any predicates");
+        }
+    }
+
+    private void requireFilterOnly() {
+        if (selected || isDelete() || isUpdate() || !getSelections().isEmpty() || !getGroupBys().isEmpty()
+                || !getHavingExpressions().isEmpty() || !getOrderBys().isEmpty() || !getOrderByExpressions().isEmpty()
+                || getFirstResults() != null || getMaxResults() != null || getConstruct() != null) {
+            throw new IllegalStateException("Only an unexecuted filter builder can contribute a predicate");
+        }
+    }
+
+    /** Resolve hooks, joins and mandatory permissions on the owner's criteria, without executing a select. */
+    @Override
+    public final Predicate asPredicate() {
+        var owner = projectionOwner();
+        if (composed) throw new IllegalStateException("Predicate already composed");
+        composed = true;
+        requireFilterOnly();
+        if (!onSelect()) throw new IllegalStateException("Predicate rejected by onSelect()");
+        requireFilterOnly();
+        if (projectionOwner() != owner) throw new IllegalStateException("Predicate owner changed");
+        var terms = new ArrayList<Predicate>();
+        for (var join : getJoins()) {
+            var row = join.getGeneratedRoot();
+            if (row == null) throw new IllegalStateException("Expected an attached join");
+            if (join.getOnBuilder() != null) {
+                var on = join.getOnBuilder().composeJoin(owner, row);
+                row.on(row.getOn() == null ? on : owner.cb().and(row.getOn(), on));
+            }
+            if (join.getExecutor() != null) terms.add(join.getExecutor().composeJoin(owner, row));
+        }
+        for (var filter : getFilters()) if (filter != restrictionGuard) terms.add(filter);
+        if (restrictions != null) {
+            for (var restriction : restrictions) {
+                String prefix = owner.restrictionPrefix(restriction.values());
+                terms.add(restriction.predicate().build(owner.query(), getRoot(), prefix));
+            }
+        }
+        if (terms.isEmpty()) throw new IllegalStateException("No row filters");
+        return terms.size() == 1 ? terms.getFirst() : owner.cb().and(terms);
+    }
+
+    private Predicate composeJoin(Projection<?> owner, From<?, ?> row) {
+        // Never replay opaque conditions onto a different root. Bind the join before adding them.
+        if (!isProjectionScoped()) onRow(owner, row);
+        if (projectionOwner() != owner || getRoot() != row) throw new IllegalArgumentException("Foreign join");
+        return asPredicate();
+    }
+
+    /** Disable automatic list plan reuse for diagnostics. */
+    public J withoutPlanReuse() {
+        reuse = false;
+        return (J) this;
+    }
+
+    /** Add a mandatory AND restriction. Each enum constant must describe a fixed predicate
+     * using only the supplied root, factory metadata and prefixed named parameters. */
+    protected final J restrictSelection(Enum<?> shape, Map<String, ?> values, PlanPredicate predicate) {
+        if (selected || isDelete() || isUpdate()) throw new IllegalStateException("Expected an open select");
+        if (restrictions == null) {
+            restrictions = new ArrayList<>();
+            // A raw filter copy cannot carry a statement-level CTE or its bindings.
+            // Deny matches unless this builder materializes the complete restriction.
+            restrictionGuard = getCriteriaBuilder().disjunction();
+            getFilters().add(restrictionGuard);
+        }
+        restrictions.add(new Restriction(shape, Map.copyOf(values), predicate));
+        return (J) this;
+    }
+
+    @Override
+    public <T extends java.time.temporal.Temporal> Expression<T> statementTime(Class<T> type) {
+        var expression = getCriteriaBuilder().function("statement_timestamp", type);
+        clock = expression;
+        return expression;
+    }
+
+    @Override
+    protected final void trackComparison(Predicate predicate, String path, Operand op, Object value) {
+        if (value == null) return;
+        boolean time = value == clock;
+        if (time ? op != Operand.LessThanEqualTo && op != Operand.GreaterThan
+                : op != Operand.Equals || !(value instanceof UUID || value instanceof String
+                        || value instanceof Long || value instanceof Integer || value instanceof Boolean)) return;
+        if (comparisons == null) comparisons = new IdentityHashMap<>();
+        Class<?> type = time ? clock.getJavaType() : value.getClass();
+        comparisons.put(predicate, new Input(new Comparison(path, op, type, time), time ? null : value));
+    }
+
+    @Override
+    public void reset(From newRoot) {
+        if (restrictions != null) {
+            throw new IllegalStateException("Cannot transfer a statement restriction to another root");
+        }
+        super.reset(newRoot);
+        comparisons = null;
+        operations = null;
+    }
+
+    private void addRestrictions(JpaCriteriaQuery<?> query, From<?, ?> root, List<Predicate> predicates) {
+        if (restrictions == null) return;
+        for (int i = 0; i < restrictions.size(); i++) {
+            predicates.add(restrictions.get(i).predicate().build(query, root, "eaFilter" + i + "_"));
+        }
+    }
+
+    private <T> Mutiny.SelectionQuery<T> bindRestrictions(Mutiny.SelectionQuery<T> query) {
+        if (restrictions != null) {
+            for (int i = 0; i < restrictions.size(); i++) {
+                String prefix = "eaFilter" + i + "_";
+                restrictions.get(i).values().forEach((name, value) -> query.setParameter(prefix + name, value));
+            }
+        }
+        return query;
+    }
+
+    private IdentityHashMap<Expression<?>, SelectionLayout.Operation> operations;
+
+    /** Build a database function while retaining its arguments for automatic criteria reuse. */
+    @Override
+    public <T> Expression<T> function(String name, Class<T> type, Expression<?>... arguments) {
+        var result = getCriteriaBuilder().function(name, type, arguments);
+        remember(result, new SelectionLayout.Operation(SelectAggregrate.None, name, type, List.of(arguments)));
+        return result;
+    }
+
+    @Override
+    protected final void addAggregate(SelectAggregrate operation, Expression<?> argument, Expression<?> result) {
+        super.addAggregate(operation, argument, result);
+        remember(result, new SelectionLayout.Operation(operation, null, result.getJavaType(), List.of(argument)));
+    }
+
+    private void remember(Expression<?> result, SelectionLayout.Operation operation) {
+        if (operations == null) operations = new IdentityHashMap<>();
+        operations.put(result, operation);
+    }
+
+    // Only replay structures fully represented by the key. Unknown predicates, OR groups,
+    // and opaque expressions always use the original criteria and execution hooks.
+    private <T> Mutiny.SelectionQuery<T> plannedList(Class<T> result) {
+        reused = false;
+        if (isProjectionScoped() || !reuse || selected || !isStateless() || isDelete() || isUpdate()
+                || !STANDARD_SELECTION.get(getClass())
+                || !getCtes().isEmpty() || !getHavingExpressions().isEmpty() || getConstruct() != null) return null;
+        var query = (JpaCriteriaQuery<?>) getCriteriaQuery();
+        From<?, ?> root = getRoot();
+        if (query.getResultType() != Object.class || query.getRoots().size() != 1 || !query.getRoots().contains(root)
+                || root.getJavaType() != getEntityClass() || !root.getFetches().isEmpty()
+                || query.getSelection() != null || query.getRestriction() != null || !query.getGroupList().isEmpty()
+                || query.getGroupRestriction() != null || query.getOffset() != null || query.getFetch() != null
+                || !query.getCteCriterias().isEmpty()) return null;
+        String column = null;
+        SelectionLayout layout = null;
+        if (getJoins().isEmpty() && root.getJoins().isEmpty() && getGroupBys().isEmpty()
+                && getOrderBys().isEmpty() && query.getOrderList().isEmpty() && getSelections().size() <= 1
+                && operations == null) {
+            if (!getSelections().isEmpty()) {
+                var selection = getSelections().iterator().next();
+                if (!(selection instanceof Path<?> path) || path.getParentPath() != root || path.getAlias() != null
+                        || !(path.getModel() instanceof SingularAttribute<?, ?> attribute)) return null;
+                column = attribute.getName();
+            }
+        } else {
+            layout = SelectionLayout.capture(this, getSelections(), query.getOrderList(), operations);
+            if (layout == null) return null;
+        }
+        var inputs = new ArrayList<Input>();
+        for (var filter : getFilters()) {
+            if (filter == restrictionGuard) continue;
+            var input = comparisons == null ? null : comparisons.get(filter);
+            if (input == null) return null;
+            inputs.add(input);
+        }
+        if (layout == null && restrictions == null && inputs.isEmpty()) return null;
+        var shape = new SelectionPlans.Shape(getClass(), getEntityClass(), result, column, layout, query.isDistinct(),
+                inputs.stream().map(Input::shape).toList(),
+                restrictions == null ? List.of() : restrictions.stream().map(Restriction::shape).toList());
+        var session = getEntityManagerStateless();
+        reused = true;
+        var criteria = SelectionPlans.resolve(session.getFactory(), shape, () -> {
+            reused = false;
+            return compilePlan(shape, inputs);
+        });
+        var execution = SelectionPlans.execute(session, (CriteriaQuery<T>) criteria);
+        for (int i = 0; i < inputs.size(); i++) {
+            if (!inputs.get(i).shape().clock()) execution.setParameter("eaValue" + i, inputs.get(i).value());
+        }
+        return bindRestrictions(execution);
+    }
+
+    private CriteriaQuery<?> compilePlan(SelectionPlans.Shape shape, List<Input> inputs) {
+        var cb = (HibernateCriteriaBuilder) getCriteriaBuilder();
+        var query = cb.createQuery();
+        var row = query.from(getEntityClass());
+        if (shape.layout() == null) query.select(shape.column() == null ? row : row.get(shape.column()));
+        else shape.layout().apply(cb, query, row);
+        query.distinct(shape.distinct());
+        var predicates = new ArrayList<Predicate>();
+        for (int i = 0; i < inputs.size(); i++) {
+            var comparison = inputs.get(i).shape();
+            Path path = planPath(row, comparison.path());
+            if (comparison.clock()) {
+                Expression now = cb.function("statement_timestamp", comparison.type());
+                predicates.add(comparison.operator() == Operand.GreaterThan
+                        ? cb.greaterThan(path, now) : cb.lessThanOrEqualTo(path, now));
+            } else {
+                predicates.add(cb.equal(path, cb.parameter(comparison.type(), "eaValue" + i)));
+            }
+        }
+        addRestrictions(query, row, predicates);
+        return query.where(predicates.toArray(Predicate[]::new));
+    }
 
     /**
      * Creates a query builder instance.
@@ -200,6 +474,49 @@ public abstract class QueryBuilder<
                 .setGeneratedCte(cte);
         getCtes().add(expression);
         return (J) this;
+    }
+
+    /**
+     * Filter any scalar path by a recursive, single-column set. The anchor must alias its
+     * projection so the recursive member can reference it. UNION DISTINCT terminates cycles
+     * when the projection is the identity of a visited node.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> J withRecursiveMembership(
+            String name,
+            Expression<T> target,
+            JpaCriteriaQuery<T> anchor,
+            Function<JpaCteCriteria<T>, AbstractQuery<T>> recursiveProducer) {
+        getFilters().add(recursiveMembership(getCriteriaQuery(), name, target, anchor, recursiveProducer));
+        return (J) this;
+    }
+
+    /** Register the CTE on the statement and build its membership predicate in the consuming query. */
+    protected final <T> Predicate recursiveMembership(
+            AbstractQuery<?> scope,
+            String name,
+            Expression<T> target,
+            JpaCriteriaQuery<T> anchor,
+            Function<JpaCteCriteria<T>, AbstractQuery<T>> recursiveProducer) {
+        return recursiveMembership((JpaCriteriaQuery<?>) getCriteriaQuery(), scope, name, target, anchor, recursiveProducer);
+    }
+
+    protected final <T> Predicate recursiveMembership(
+            JpaCriteriaQuery<?> main, AbstractQuery<?> scope, String name, Expression<T> target,
+            JpaCriteriaQuery<T> anchor, Function<JpaCteCriteria<T>, AbstractQuery<T>> recursiveProducer) {
+        String alias = anchor.getSelection().getAlias();
+        if (alias == null || alias.isBlank()) {
+            throw new IllegalArgumentException("Recursive membership requires an aliased anchor column");
+        }
+        String cteName = resolveCteName(name);
+        JpaCteCriteria<T> cte = main.withRecursiveUnionDistinct(cteName, anchor, recursiveProducer);
+        JpaSubQuery<T> ids = (JpaSubQuery<T>) scope.subquery(anchor.getResultType());
+        ids.select(ids.from(cte).get(alias));
+        if (main == getCriteriaQuery()) {
+            getCtes().add(new CteExpression<T>().setName(cteName).setRecursive(true).setUnionAll(false)
+                    .setRecursiveProducer(recursiveProducer).setGeneratedCte(cte));
+        }
+        return target.in(ids);
     }
 
     /**
@@ -369,13 +686,28 @@ public abstract class QueryBuilder<
                 .failure(new NoResultException("No results found for the given criteria - onSelect() returned false"));
     }
 
-    @Override
-    public Uni<Boolean> exists() {
+    /** Finalize fixed, parameterized criteria without binding a session or invoking execution hooks. */
+    protected final JpaCriteriaQuery<?> selectionCriteria() {
         select();
         if (!onSelect()) {
-            return Uni.createFrom().failure(new NoResultException("Existence check rejected by onSelect()"));
+            throw new NoResultException("Selection rejected by onSelect()");
         }
-        var criteria = ((JpaCriteriaQuery<?>) getCriteriaQuery()).createExistsQuery();
+        return (JpaCriteriaQuery<?>) getCriteriaQuery();
+    }
+
+    /** Build a criteria-only existence check for a fixed definition. */
+    protected final CriteriaQuery<Boolean> existsCriteria() {
+        return selectionCriteria().createExistsQuery();
+    }
+
+    @Override
+    public Uni<Boolean> exists() {
+        CriteriaQuery<Boolean> criteria;
+        try {
+            criteria = existsCriteria();
+        } catch (NoResultException rejected) {
+            return Uni.createFrom().failure(rejected);
+        }
         Mutiny.SelectionQuery<Boolean> query = createSelectionQuery(criteria);
         applyCache(query);
         applyReadOnly(query);
@@ -409,9 +741,9 @@ public abstract class QueryBuilder<
     }
 
     private <T> Mutiny.SelectionQuery<T> createSelectionQuery(CriteriaQuery<T> criteria) {
-        return isStateless()
+        return bindRestrictions(isStateless()
                 ? getEntityManagerStateless().createQuery(criteria)
-                : getEntityManager().createQuery(criteria);
+                : getEntityManager().createQuery(criteria));
     }
 
     /**
@@ -422,6 +754,10 @@ public abstract class QueryBuilder<
     @SuppressWarnings({"UnusedReturnValue"})
     @NotNull
     private J select() {
+        if (isProjectionScoped()) throw new IllegalStateException("Only the owning projection can execute");
+        if (restrictions != null && (isDelete() || isUpdate())) {
+            throw new IllegalStateException("Selection restrictions cannot be used for bulk mutations");
+        }
         if (!selected) {
             getJoins().forEach(this::processJoins);
             if (!isDelete() && !isUpdate()) {
@@ -483,6 +819,10 @@ public abstract class QueryBuilder<
     private void processCriteriaQuery() {
         CriteriaQuery<E> cq = getCriteriaQuery();
         List<Predicate> allWheres = new ArrayList<>(getFilters());
+        if (restrictions != null) {
+            allWheres.removeIf(filter -> filter == restrictionGuard);
+            addRestrictions((JpaCriteriaQuery<?>) cq, getRoot(), allWheres);
+        }
         Predicate[] preds = new Predicate[allWheres.size()];
         preds = allWheres.toArray(preds);
         getCriteriaQuery().where(preds);
@@ -498,6 +838,7 @@ public abstract class QueryBuilder<
         if (!getOrderBys().isEmpty()) {
             List<Order> orderBys = new ArrayList<>();
             getOrderBys().forEach((key, value) -> orderBys.add(processOrderBys(key, value)));
+            orderBys.addAll(cq.getOrderList());
             cq.orderBy(orderBys);
         }
 
@@ -742,11 +1083,10 @@ public abstract class QueryBuilder<
     @SuppressWarnings({"Duplicates", "unused"})
     @NotNull
     public <T> Uni<List<T>> getAll(Class<T> returnClassType) {
-        if (!selected) {
-            select();
-        }
+        Mutiny.SelectionQuery<T> planned = plannedList(returnClassType);
+        if (planned == null && !selected) select();
         if (onSelect()) {
-            Mutiny.SelectionQuery<T> query = getQuery();
+            Mutiny.SelectionQuery<T> query = planned == null ? getQuery() : planned;
             applyCache(query);
             applyReadOnly(query);
             if (getMaxResults() != null) {
